@@ -28,15 +28,13 @@ function baseStyle(f) {
   const t = typeOf(p);
   if (!t) return { color: '#888888', weight: 2, dashArray: '2 4', fillOpacity: 0.1, radius: 5 };
   if (f.geometry.type === 'Point') {
-    const radius = p.category === 'crop' ? 3 : p.category === 'row_support' ? 2.5 : 5;
+    const radius = t.id === 'plant' ? 3 : 5;
     return { radius, color: '#222222', weight: 1, fillColor: color, fillOpacity: 0.95 };
   }
   switch (p.layer) {
     case 'farm': return { color: '#000000', weight: 3, fill: false };
-    case 'overlay': return { color, weight: 2, dashArray: '6 4', fill: false };
-    case 'area': return { color, weight: 2, fillColor: color, fillOpacity: 0.18 };
+    case 'parcel': return { color, weight: 2, fillColor: color, fillOpacity: 0.18 };
     case 'row': return { color, weight: 2 };
-    case 'navigation': return { color, weight: 5, opacity: 0.85 };
     default: return { color, weight: 2, fillColor: color, fillOpacity: 0.45 };
   }
 }
@@ -86,12 +84,6 @@ function makeLayer(f) {
     if (pickCallback) { const cb = pickCallback; setPick(null); cb(id); return; }
     emit('featureClick', { id, shift: e.originalEvent.shiftKey });
   });
-  if (f.properties?.layer === 'overlay' && g.type === 'Polygon') {  // light fill that does not catch clicks
-    layer.tint = L.polygon(layer.getLatLngs(), {
-      renderer, stroke: false, fillColor: style.color, fillOpacity: 0.08, interactive: false,
-      pmIgnore: true, snapIgnore: true,
-    });
-  }
   return layer;
 }
 
@@ -104,7 +96,6 @@ function addLayer(f) {
   const layer = makeLayer(f);
   layers.set(f.id, layer);
   const group = groups.get(groupKey(f));
-  if (layer.tint) group.addLayer(layer.tint);
   group.addLayer(layer);
 }
 
@@ -112,17 +103,16 @@ function removeLayer(id) {
   const layer = layers.get(id);
   if (!layer) return;
   if (editing?.id === id) stopEditing();
-  groups.forEach((g) => { g.removeLayer(layer); if (layer.tint) g.removeLayer(layer.tint); });
+  groups.forEach((g) => g.removeLayer(layer));
   layers.delete(id);
 }
 
-// canvas draws (and hit-tests) in insertion order: keep points on top of rows on top of areas
+// canvas draws (and hit-tests) in insertion order: keep points on top of rows on top of parcels
 function reorder() {
   const sorted = [...state.fc.features].sort((a, b) => rank(a) - rank(b));
   for (const f of sorted) {
     const layer = layers.get(f.id);
     if (layer && map.hasLayer(layer) && layer.bringToFront) {
-      layer.tint?.bringToFront();
       layer.bringToFront();
     }
   }
@@ -141,7 +131,7 @@ function buildControl() {
   if (control) map.removeControl(control);
   const overlays = {};
   state.schema.types.forEach((t, i) => {
-    if (!t.hidden) overlays[`<span class="swatch" style="background:${t.color}"></span>${t.label}`] = groups.get(i);
+    overlays[`<span class="swatch" style="background:${t.color}"></span>${t.label}`] = groups.get(i);
   });
   for (const { layer, label } of imagery) overlays[`<span class="swatch img"></span>${label}`] = layer;
   overlays['<span class="swatch" style="background:#888"></span>Unclassified'] = groups.get('unclassified');
@@ -188,7 +178,6 @@ function startEditing(id) {
     editing = { id, layer, handle };
   } else if (layer.pm) {
     const onEdit = () => {
-      layer.tint?.setLatLngs(layer.getLatLngs());
       updateFeature(layer.featureId, { geometry: layer.toGeoJSON(false).geometry }, 'map');
     };
     layer.pm.enable(SNAP);
@@ -307,7 +296,7 @@ export function nearestEdge(f, latlng) {
 }
 export const getMap = () => map;
 
-// --- local imagery (docs/guides/farm_editor.md §7) ---------------------------------------------------
+// --- local imagery (docs/guides/farm_editor.md "Local imagery") ---------------------------------------------------
 
 export function addImagery(list) {
   const errors = [];

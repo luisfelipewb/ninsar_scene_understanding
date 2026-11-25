@@ -109,11 +109,13 @@ The spark_dsg Python bindings come from the colcon build ([setup/ros.md](../setu
 cd ~/workspaces/ninsar-scene-understanding            # the repo root
 source ros/install/setup.bash
 
-# 1. build a graph, e.g. the synthetic farm (see "Example: a farm scene graph" below)
-ros2 run ninsar_farm make_farm_dsg -q -o $PWD/data/dsg/farm_dsg.json
+# 1. build a graph, e.g. the farm of the Isaac scene
+ros2 run ninsar_farm make_isaac_farm_dsg     # -> data/dsg/isaac_farm_dsg.json
 
 # 2. render it
-ros2 launch hydra_visualizer static_visualizer.launch.yaml scene_graph:=$PWD/data/dsg/farm_dsg.json
+ros2 launch hydra_visualizer static_visualizer.launch.yaml \
+  scene_graph:=$PWD/data/dsg/isaac_farm_dsg.json \
+  visualizer_config_path:=$(ros2 pkg prefix --share ninsar_bringup)/config/farm_viz.yaml
 #    add start_config_gui:=false to skip the reconfigure GUI
 
 # 3. after regenerating or hand-editing the JSON, reload without restarting
@@ -144,7 +146,7 @@ Notes:
   above objects. Set `renderer: {collapse_layers: true}` to flatten them.
 - Room text shows ids (`R(0)`) because layer 4 uses the default `IdTextAdapter`. Add
   `adapter: {type: LabelTextAdapter}` under `layers: 4: text:` to show room names.
-- For a quick look outside ROS, `python3 -m spark_dsg visualize data/dsg/farm_dsg.json`
+- For a quick look outside ROS, `python3 -m spark_dsg visualize data/dsg/isaac_farm_dsg.json`
   opens a browser viewer at http://localhost:8080 (`--port` to change it). It needs
   the `viz` extra, which isn't part of this setup; see [Installing](#installing) below.
 - Graphs saved by a real Hydra run open the same way.
@@ -333,7 +335,7 @@ only covers layers 2–4 and partitions of layers 2–3, so a new layer id (or H
 own layer 5) needs its own config file:
 
 ```yaml
-# farm_viz.yaml
+# my_viz.yaml
 renderer:
   layer_z_step: 2.0          # height between layer "floors"
   collapse_layers: false
@@ -350,7 +352,7 @@ renderer:
 
 ```bash
 ros2 launch hydra_visualizer static_visualizer.launch.yaml \
-  scene_graph:=$PWD/farm.json visualizer_config_path:=$PWD/farm_viz.yaml
+  scene_graph:=$PWD/farm.json visualizer_config_path:=$PWD/my_viz.yaml
 ```
 
 The file replaces the default config, so copy over any stock layers you still want.
@@ -360,46 +362,14 @@ color adapters) is in
 [layer_info.h](../../ros/src/upstream/hydra_ros/hydra_visualizer/include/hydra_visualizer/layer_info.h).
 You can tune them live with the config GUI.
 
-## Example: a farm scene graph
+## Example: the farm scene graph
 
-[make_farm_dsg.py](../../ros/src/ninsar_farm/ninsar_farm/make_farm_dsg.py) builds an agriculture graph that uses the
-connection model: hierarchy edges, edges that skip layers, spatial edges, and a
-navigation partition. [farm_viz.yaml](../../ros/src/ninsar_bringup/config/farm_viz.yaml) is the matching renderer
-config.
+[make_isaac_farm_dsg.py](../../ros/src/ninsar_farm/ninsar_farm/make_isaac_farm_dsg.py) builds a graph
+with its own layers: farm → parcels → rows → objects, edges that skip layers (a tree directly under
+the farm), weighted edges inside a layer, and a partition for things that move. The structure is
+specified in [farm_dsg.md](../specs/farm_dsg.md), and
+[farm_viz.yaml](../../ros/src/ninsar_bringup/config/farm_viz.yaml) is the matching renderer config.
 
 ```bash
-ros2 run ninsar_farm make_farm_dsg     # -> data/dsg/farm_dsg.json, then queries the saved file
-ros2 launch hydra_visualizer static_visualizer.launch.yaml \
-  scene_graph:=$PWD/data/dsg/farm_dsg.json \
-  visualizer_config_path:=$(ros2 pkg prefix --share ninsar_bringup)/config/farm_viz.yaml
+ros2 run ninsar_farm farm_dsg summary data/dsg/isaac_farm_dsg.json   # layers, classes, edges, parcels
 ```
-
-| Layer | Content | Parent |
-|-------|---------|--------|
-| 4 `FARM` | `F0` | none (root) |
-| 3 `PARCELS` | parcels A–D, box = boundary incl. headlands | farm |
-| 2 `ROWS` | one crop type per row (parcel D mixes cabbage and vine rows) | parcel |
-| 1 `DETECTIONS` | crops (cabbage, vine, lemon), buildings, obstacles | crop → row; building → **farm** (skips 2 layers); obstacle → parcel it lies in, else farm |
-| 1 `'n'` `NAVIGATION` | lane, headland and road waypoints | none; spatial links only |
-
-Every edge has `EdgeAttributes.metadata = {"relation": ...}`, and spatial edges have
-`weight` = planar distance:
-
-| Relation | Between | Meaning |
-|----------|---------|---------|
-| `contains` | layer N → lower layer | membership (the hierarchy) |
-| `next_in_row` | crop ↔ crop | order along a row |
-| `near` | obstacle ↔ detection | axis-aligned boxes closer than 2 m |
-| `adjacent_row` / `adjacent_parcel` | inside ROWS / PARCELS | neighbouring rows; parcels whose boundaries are closer than 6 m |
-| `lane` / `headland` / `road` / `entrance` | inside NAVIGATION | drivable graph; a lane segment an obstacle sits on gets `{"blocked": true, "blocked_by": [...]}` |
-| `access` | DETECTIONS ↔ NAVIGATION | crop ↔ nearest waypoint in each lane beside its row; building ↔ nearest road waypoint |
-
-The navigation waypoints sit in a **partition** of layer 1, not in a layer of their
-own. Edges between a partition and its base layer are sibling links, so connecting a
-waypoint to a crop doesn't make either one the other's parent. A separate layer id
-would force every waypoint–crop edge into a parent/child link.
-
-The script's report shows queries you can run on the graph: walking parents up to the
-farm, counting crops per parcel through the hierarchy, finding "near" neighbours, and a
-shortest route (Dijkstra over `NAV_RELATIONS` edges) from the barn to the crops beside
-each obstacle, with and without the blocked lane segments.

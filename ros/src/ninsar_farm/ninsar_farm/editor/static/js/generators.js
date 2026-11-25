@@ -1,16 +1,16 @@
-// Generator dialogs (docs/guides/farm_editor.md §5): rows in a parcel, plants and posts along rows.
+// Generator dialogs (docs/guides/farm_editor.md, "Generators"): rows in a parcel, plants along rows.
 // The server computes a preview on every parameter change; Apply commits it with new ids.
 import { api } from './api.js';
 import { h } from './dom.js';
 import { clearPreview, nearestEdge, setClickHook, setPick, setPreview, suspendEditing, zoomTo } from './map.js';
 import {
-  addFeatures, byId, emit, group, labelOf, newIds, removeFeatures, select, state, updateFeatures,
+  addFeatures, byId, emit, entryFor, group, labelOf, newIds, removeFeatures, select, state, updateFeatures,
 } from './state.js';
 
 let tool = null;  // {kind, el, targets, fields, result, timer, edge}
 
 const status = (msg, level = '') => emit('status', { msg, level });
-const isParcel = (f) => f?.properties?.layer === 'area' && f.properties.kind === 'parcel';
+const isParcel = (f) => f?.properties?.layer === 'parcel';
 const isRow = (f) => f?.properties?.layer === 'row';
 
 export const isToolOpen = () => !!tool;
@@ -120,7 +120,7 @@ async function applyResult() {
   const replace = existing.length && t.replaceInput.checked;
   group(() => {  // one undo step
     if (replace) removeFeatures(existing.filter((id) => byId(id)));
-    const prefix = { rows: 'r', plants: 'c', posts: 'i', offset: 'r' }[t.kind];
+    const { prefix } = entryFor(t.kind === 'plants' ? 'plant' : 'row');
     const ids = newIds(prefix, features.length);
     features.forEach((f, i) => { f.id = ids[i]; });
     addFeatures(features);
@@ -201,7 +201,7 @@ export async function openRows() {
     restart: () => { closeTool(); state.selection.clear(); openRows(); },
     extraParams: () => (edge ? { edge: edge.index } : {}),
     describe: (s) => [h('b', {}, `${s.count} rows`), ` heading ${s.heading_deg}°, ${s.length_min_m}–${s.length_max_m} m long`],
-    describeExisting: (s) => `Replace the ${s.existing_rows} existing rows${s.existing_objects ? ` and the ${s.existing_objects} plants/posts on them` : ''}`,
+    describeExisting: (s) => `Replace the ${s.existing_rows} existing rows${s.existing_objects ? ` and the ${s.existing_objects} plants on them` : ''}`,
     doneMessage: (n, removed) => `Added ${n} rows${removed ? `, removed ${removed} old features` : ''}. Next: Fill rows with plants…`,
   });
 }
@@ -210,31 +210,23 @@ function rowTargets() {
   return [...state.selection].map(byId).filter((f) => isRow(f) || isParcel(f));
 }
 
-async function openAlongRows(kind) {
+export async function openPlants() {
   closeTool();
   let targets = rowTargets();
-  if (!targets.length) targets = [await pickTarget(`the row or parcel to add ${kind} to`, (f) => isRow(f) || isParcel(f), 'a row or parcel')];
+  if (!targets.length) targets = [await pickTarget('the row or parcel to add plants to', (f) => isRow(f) || isParcel(f), 'a row or parcel')];
   const firstRow = targets.find(isRow) || (state.derived[targets[0].id]?.children || []).map(byId).find(isRow);
-  const fields = kind === 'plants' ? [
+  const fields = [
     { key: 'plant_spacing_m', label: 'plant spacing', unit: 'm', min: 0, value: firstRow?.properties.plant_spacing_m ?? 1.0 },
     { key: 'start_offset_m', label: 'start offset', unit: 'm', min: 0, value: 0 },
     { key: 'end_margin_m', label: 'end margin', unit: 'm', min: 0, value: 0 },
-  ] : [
-    { key: 'post_spacing_m', label: 'post spacing', unit: 'm', min: 0, value: 5 },
-    { key: 'end_anchors', label: 'end anchors', type: 'checkbox', value: true },
-    { key: 'anchor_offset_m', label: 'anchor offset', unit: 'm', min: 0, value: 1.0 },
   ];
-  const what = kind === 'plants' ? 'plants' : 'posts';
-  openPanel(kind, kind === 'plants' ? 'Fill rows with plants' : 'Add posts', targets, fields, {
-    restart: () => { closeTool(); state.selection.clear(); openAlongRows(kind); },
-    describe: (s) => [h('b', {}, `${s.count} ${what}`), ` on ${s.rows} row${s.rows === 1 ? '' : 's'}`],
-    describeExisting: (s) => `Replace the ${s.existing_objects} existing ${what}`,
-    doneMessage: (n, removed) => `Added ${n} ${what}${removed ? `, removed ${removed} old ones` : ''}`,
+  openPanel('plants', 'Fill rows with plants', targets, fields, {
+    restart: () => { closeTool(); state.selection.clear(); openPlants(); },
+    describe: (s) => [h('b', {}, `${s.count} plants`), ` on ${s.rows} row${s.rows === 1 ? '' : 's'}`],
+    describeExisting: (s) => `Replace the ${s.existing_objects} existing plants`,
+    doneMessage: (n, removed) => `Added ${n} plants${removed ? `, removed ${removed} old ones` : ''}`,
   });
 }
-
-export const openPlants = () => openAlongRows('plants');
-export const openPosts = () => openAlongRows('posts');
 
 export async function openOffset() {
   closeTool();

@@ -106,7 +106,7 @@ the network. `--build-only`/`--save-stage` show them standing at their start.
 
 ## Record a bag for the ROS side
 
-The mapping launch (`ros2 launch ninsar_bringup isaac_voxeland.launch.xml`) reads these topics;
+The mapping launch (`ros2 launch ninsar_bringup isaac_voxeland.launch.yaml`) reads these topics;
 record them while a scene plays:
 
 ```bash

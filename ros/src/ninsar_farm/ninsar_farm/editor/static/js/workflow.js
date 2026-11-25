@@ -9,15 +9,15 @@ function buttonRow(b) {
     return h('div', { class: 'btn-row' }, h('button', { type: 'button', 'data-action': b.action,
       onclick: () => emit('action', b.action) }, b.label));
   }
-  const entry = entryFor(b.layer, b.category, b.kind);
+  const entry = entryFor(b.type);
   const geometry = b.geometry || entry.geometry[0];
   let chooser = null;
-  if (!b.kind && entry.kinds.length > 1) {
+  if (entry.kinds.length > 1) {
     chooser = h('select', { title: 'Class' }, entry.kinds.map((k) => h('option', { value: k }, k)));
   }
   const btn = h('button', {
     type: 'button',
-    onclick: () => emit('preset', { button: b, entry, geometry, kind: b.kind || chooser?.value || entry.kinds[0] }),
+    onclick: () => emit('preset', { button: b, entry, geometry, kind: chooser?.value || entry.kinds[0] }),
   }, h('span', { class: 'swatch', style: `background:${entry.color}` }), b.label);
   btn.preset = { button: b, entry };
   return h('div', { class: 'btn-row' }, btn, chooser);
@@ -67,7 +67,7 @@ export function initWorkflow() {
   state.schema.workflow.forEach((step, i) => {
     const count = h('span', { class: 'count' });
     const badge = h('span', { class: 'badge' });
-    const entries = new Set(step.buttons.filter((b) => !b.action).map((b) => entryFor(b.layer, b.category, b.kind)));
+    const entries = new Set(step.buttons.filter((b) => !b.action).map((b) => entryFor(b.type)));
     const details = h('details', { class: 'step', open: i === 0 },
       h('summary', {}, h('span', { class: 'num' }, String(i + 1)), step.step, badge, count),
       step.hint ? h('p', { class: 'hint' }, step.hint) : null,

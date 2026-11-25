@@ -42,18 +42,18 @@ def test_schema_has_types_and_workflow(client):
 
 def test_get_farm_existing_and_new(client, tmp_path):
     body = client.get("/api/farm").get_json()
-    assert body["exists"] and len(body["fc"]["features"]) == 391 and not body["autosave_newer"]
+    assert body["exists"] and len(body["fc"]["features"]) == 301 and not body["autosave_newer"]
     new = create_app(str(tmp_path / "sub" / "new_farm.geojson")).test_client().get("/api/farm").get_json()
     assert not new["exists"] and new["fc"]["features"] == [] and new["fc"]["site"] == "new_farm"
 
 
 def test_save_writes_file_backup_and_report(client, farm_path):
     fc = client.get("/api/farm").get_json()["fc"]
-    fc["features"] = [f for f in fc["features"] if f["id"] != "e1"]
+    fc["features"] = [f for f in fc["features"] if f["id"] != "o0"]
     res = client.put("/api/farm", json=fc).get_json()
-    assert res["saved"] and res["issues"] == [] and "A0" in res["derived"]
+    assert res["saved"] and res["issues"] == [] and "P0" in res["derived"]
     assert os.path.exists(farm_path + ".bak")
-    assert all(f["id"] != "e1" for f in fg.load(farm_path)["features"])
+    assert all(f["id"] != "o0" for f in fg.load(farm_path)["features"])
 
 
 def test_first_save_sets_origin(tmp_path):
@@ -71,10 +71,10 @@ def test_first_save_sets_origin(tmp_path):
 
 def test_validate_reports_issues(client):
     fc = client.get("/api/farm").get_json()["fc"]
-    next(f for f in fc["features"] if f["id"] == "A4")["properties"].pop("water_type")
+    next(f for f in fc["features"] if f["id"] == "F0")["properties"].pop("name")
     res = client.post("/api/validate", json=fc).get_json()
-    assert [(i["rule"], i["id"]) for i in res["issues"]] == [("G5", "A4")]
-    assert res["derived"]["r0"]["parent"] == "A0"
+    assert [(i["rule"], i["id"]) for i in res["issues"]] == [("G5", "F0")]
+    assert res["derived"]["R0"]["parent"] == "P0"
 
 
 def test_autosave_round_trip(client, farm_path):
@@ -90,12 +90,12 @@ def test_autosave_round_trip(client, farm_path):
 
 def test_generate_rows_and_errors(client):
     fc = client.get("/api/farm").get_json()["fc"]
-    res = client.post("/api/generate/rows", json={"fc": fc, "parcel_id": "A1", "params": {
+    res = client.post("/api/generate/rows", json={"fc": fc, "parcel_id": "P1", "params": {
         "heading_deg": 90, "row_spacing_m": 4.0, "headland_m": 2.0, "crop": "cabbage"}}).get_json()
     assert len(res["features"]) == 10 and res["stats"]["existing_rows"] == 10 and len(res["existing"]) == 100
-    bad = client.post("/api/generate/rows", json={"fc": fc, "parcel_id": "A99", "params": {}})
+    bad = client.post("/api/generate/rows", json={"fc": fc, "parcel_id": "P99", "params": {}})
     assert bad.status_code == 400 and "error" in bad.get_json()
-    assert client.post("/api/generate/nothing", json={}).status_code == 404
+    assert client.post("/api/generate/posts", json={}).status_code == 404
 
 
 @pytest.fixture
@@ -142,7 +142,7 @@ def test_imagery_without_folder(client):
 
 def test_generate_offset_rows(client):
     fc = client.get("/api/farm").get_json()["fc"]
-    res = client.post("/api/generate/offset", json={"fc": fc, "row_id": "r7", "params": {"distance_m": 2.5, "count": 3}}).get_json()
+    res = client.post("/api/generate/offset", json={"fc": fc, "row_id": "R7", "params": {"distance_m": 2.5, "count": 3}}).get_json()
     assert res["stats"] == {"count": 3, "span_m": 7.5}
     assert {f["properties"]["kind"] for f in res["features"]} == {"grapevine"}
-    assert client.post("/api/generate/offset", json={"fc": fc, "row_id": "A0", "params": {"distance_m": 1}}).status_code == 400
+    assert client.post("/api/generate/offset", json={"fc": fc, "row_id": "P0", "params": {"distance_m": 1}}).status_code == 400

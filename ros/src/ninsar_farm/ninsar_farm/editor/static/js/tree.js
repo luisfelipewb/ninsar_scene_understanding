@@ -1,4 +1,4 @@
-// Derived tree (farm → areas → rows → objects), overlays and loose ends, from the last
+// Derived tree (farm → parcels → rows → objects) and loose ends, from the last
 // validation. Children render when a node is first opened, so 10k plants stay cheap.
 import { zoomTo } from './map.js';
 import { h } from './dom.js';
@@ -27,7 +27,6 @@ function summary(id) {
   if (d.area_m2 != null) bits.push(area(d.area_m2));
   if (f?.properties.kind === 'parcel' && d.n_rows) bits.push(`${d.n_rows} rows (${d.crops.join(', ')})`);
   if (f?.properties.layer === 'row') bits.push(`${d.n_plants} plants, ${d.length_m.toFixed(1)} m`);
-  if (d.overlays?.length) bits.push(`in ${d.overlays.join(', ')}`);
   return bits.length ? h('span', { class: 'tree-sum' }, bits.join(' · ')) : null;
 }
 
@@ -79,15 +78,7 @@ export function renderTree(el) {
   farms.forEach((f) => el.append(node(f.id, true)));
   if (!farms.length) el.append(h('p', { class: 'error' }, 'No farm boundary: nothing has a parent.'));
 
-  const overlays = features.filter((f) => f.properties.layer === 'overlay');
-  el.append(section('Overlays', overlays.length, overlays.map((z) => h('div', { class: 'tree-overlay' },
-    link(z.id), h('div', { class: 'tree-members' }, 'members: ', idList(d[z.id].members || []),
-      d[z.id].roads?.length ? h('span', {}, '; roads: ', idList(d[z.id].roads)) : null)))));
-
-  const roads = features.filter((f) => f.properties.layer === 'navigation');
-  el.append(section('Roads', roads.length, roads.map((r) => h('div', { class: 'tree-leaf' }, link(r.id)))));
-
-  const loose = features.filter((f) => ['area', 'row', 'object'].includes(f.properties.layer) && !d[f.id].parent);
+  const loose = features.filter((f) => f.properties.layer !== 'farm' && !d[f.id].parent);
   el.append(section('Outside the farm', loose.length, h('div', {}, idList(loose.map((f) => f.id)))));
 
   const skipped = state.fc.features.filter((f) => !d[f.id]);

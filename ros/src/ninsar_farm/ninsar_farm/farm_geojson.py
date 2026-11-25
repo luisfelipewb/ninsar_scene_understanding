@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Farm GeoJSON profile (docs/specs/farm_geojson.md): load/save, ids, the local ENU frame,
-derived structure (§6), validation (§5) and the row/plant/post generators.
+derived structure (§6), validation (§5) and the row and plant generators.
 
 Shared by the farm editor (ninsar_farm/editor/serve.py) and the DSG importer. All geometry
 work runs in the local ENU frame, in metres, with shapely; the file stays in WGS84.
@@ -25,13 +25,12 @@ import shapely
 import shapely.validation
 import yaml
 from ament_index_python.packages import get_package_share_directory
-from shapely.geometry import LineString, Point, shape
+from shapely.geometry import LineString, shape
 from shapely.ops import substring
 
-PROFILE_VERSION = "0.1"
+PROFILE_VERSION = "0.2"
 SCHEMA_PATH = os.path.join(get_package_share_directory("ninsar_farm"), "config", "farm_schema.yaml")
-LAYER_ORDER = ("farm", "overlay", "area", "row", "object", "navigation")
-COMMON_KEYS = {"layer", "category", "kind", "name", "description"}
+LAYER_ORDER = ("farm", "parcel", "row", "object")
 ID_RE = re.compile(r"^([A-Za-z])(\d+)$")
 COORD_DECIMALS = 8  # about 1 mm
 LENGTH_EPS_M = 0.01  # generators: 8-decimal rounding moves each vertex by up to ~0.6 mm
@@ -47,38 +46,44 @@ class Schema:
             raw = yaml.safe_load(f)
         self.version = raw["version"]
         self.crops = dict(raw["crops"])
+        self.dynamic = dict(raw["dynamic"])
         self.thresholds = dict(raw["thresholds"])
         self.reserved = set(raw["reserved"])
-        self.default_size_m = {**raw["default_size_m"],
-                               **{name: c["default_size_m"] for name, c in self.crops.items()}}
         self.workflow = raw.get("workflow", [])
         self.type_list = []
-        self.types = {}  # (layer, category, kind) -> type entry
+        self.types = {}  # (layer, kind) -> type entry
+        self.default_size_m = {name: c["default_size_m"] for name, c in self.crops.items()}
         for entry in raw["types"]:
             kinds = list(self.crops) if entry["kinds"] == "crops" else list(entry["kinds"])
-            spec = {"category": None, "attributes": [], "parents": [], "derived": [], **entry, "kinds": kinds}
+            spec = {"attributes": [], "derived": [], **entry, "kinds": kinds}
             self.type_list.append(spec)
             for kind in kinds:
-                self.types[(spec["layer"], spec["category"], kind)] = spec
-        self.label_ids = dict(raw.get("label_ids", {}))
-        classes = {k for t in self.type_list if t["layer"] == "object" for k in t["kinds"]}
-        missing = sorted(classes - set(self.label_ids))
-        dup = [i for i, c in Counter(self.label_ids.values()).items() if c > 1]
-        if missing or dup:
-            raise ValueError(f"{path}: label_ids missing for {missing}, duplicated ids {dup}")
+                self.types[(spec["layer"], kind)] = spec
+                if "default_size_m" in spec:
+                    self.default_size_m[kind] = spec["default_size_m"]
+        # label id = position in this list
+        self.object_classes = [k for t in self.type_list if t["layer"] == "object" for k in t["kinds"]]
+        missing = [k for k in self.object_classes if k not in self.default_size_m]
+        repeated = [k for k, c in Counter(self.object_classes + list(self.dynamic)).items() if c > 1]
+        if missing or repeated:
+            raise ValueError(f"{path}: no default_size_m for {missing}, classes listed twice {repeated}")
 
     def type_of(self, props):
-        return self.types.get((props.get("layer"), props.get("category"), props.get("kind")))
+        return self.types.get((props.get("layer"), props.get("kind")))
 
-    def entry(self, layer, category=None, kind=None):
-        """Type entry for a workflow button: by kind when given, else the first of the layer/category."""
-        return next((t for t in self.type_list if t["layer"] == layer and t["category"] == category
-                     and (kind is None or kind in t["kinds"])), None)
+    def entry(self, type_id):
+        return next((t for t in self.type_list if t["id"] == type_id), None)
+
+    def color(self, layer, kind):
+        """Hex color of a class; rows and plants take their crop's color."""
+        if kind in self.crops and layer in ("row", "object"):
+            return self.crops[kind]["color"]
+        return self.types[(layer, kind)]["color"]
 
     def to_json(self):
         return {"version": self.version, "crops": self.crops, "thresholds": self.thresholds,
                 "reserved": sorted(self.reserved), "default_size_m": self.default_size_m,
-                "label_ids": self.label_ids, "types": self.type_list, "workflow": self.workflow}
+                "types": self.type_list, "workflow": self.workflow}
 
 
 _DEFAULT_SCHEMA = None
@@ -314,8 +319,8 @@ class Node:
         return self.props["kind"]
 
     @property
-    def category(self):
-        return self.props.get("category")
+    def is_plant(self):
+        return self.spec["id"] == "plant"
 
     def label(self):
         name = self.props.get("name")
@@ -342,10 +347,12 @@ def _geometry_issue(geometry, spec):
 
 
 def parse_nodes(fc, schema, frame, issues=None):
-    """Features with a usable id, type and geometry, as ENU Nodes. Problems go to `issues`."""
-    def report(fid, rule, msg):
+    """Features with a usable id, type and geometry, as ENU Nodes. Problems go to `issues`.
+
+    A type that is not in the catalog is only a warning: the feature stays in the file, ignored."""
+    def report(fid, rule, msg, level="error"):
         if issues is not None:
-            issues.append(Issue(fid, "error", rule, msg))
+            issues.append(Issue(fid, level, rule, msg))
 
     nodes = {}
     for i, f in enumerate(fc.get("features", [])):
@@ -359,8 +366,8 @@ def parse_nodes(fc, schema, frame, issues=None):
         props = f.get("properties") or {}
         spec = schema.type_of(props)
         if spec is None:
-            what = "/".join(str(props.get(k)) for k in ("layer", "category", "kind"))
-            report(fid, "G3", f"unknown type {what}")
+            what = "/".join(str(props.get(k)) for k in ("layer", "kind"))
+            report(fid, "G3", f"unknown type {what}: ignored", "warning")
             continue
         problem = _geometry_issue(f.get("geometry"), spec)
         if problem:
@@ -379,15 +386,6 @@ def parse_nodes(fc, schema, frame, issues=None):
 
 # --- derived structure (§6) -------------------------------------------------------------
 
-def _extend(line, d):
-    """LineString lengthened by `d` metres at both ends, along its end segments."""
-    c = np.asarray(line.coords, dtype=float)
-    u0, u1 = c[0] - c[1], c[-1] - c[-2]
-    c[0] += u0 / np.linalg.norm(u0) * d
-    c[-1] += u1 / np.linalg.norm(u1) * d
-    return LineString(c)
-
-
 def _circular_mean_mod180(degs):
     a = np.radians(np.asarray(degs) * 2.0)
     return round(math.degrees(math.atan2(np.sin(a).mean(), np.cos(a).mean()) / 2.0) % 180.0, 2) % 180.0
@@ -396,8 +394,8 @@ def _circular_mean_mod180(degs):
 class FarmIndex:
     """Parsed features plus everything derived from them (§6), in the ENU frame.
 
-    `derived[id]` holds, as applicable: parent, children, overlays, members, roads, row_index,
-    n_plants, n_rows, crops, length_m, heading_deg, area_m2, position.
+    `derived[id]` holds, as applicable: parent, children, row_index, n_plants, n_rows, crops,
+    length_m, heading_deg, area_m2, position.
     """
 
     def __init__(self, fc, schema=None, thresholds=None, issues=None):
@@ -407,84 +405,52 @@ class FarmIndex:
         self.nodes = parse_nodes(fc, self.schema, self.frame, issues)
         self.derived = {fid: {} for fid in self.nodes}
         self._zones = {}
-        self.strips = {}
-        self.spacing = {}  # area id -> row spacing used for its strips (file value or median)
-        by_layer = defaultdict(list)
+        self.spacing = {}  # parcel id -> row spacing (file value, or the median gap)
+        self.by_layer = defaultdict(list)
         for n in self.nodes.values():
-            by_layer[n.layer].append(n)
-        self.by_layer = by_layer
-        farms = by_layer["farm"]
+            self.by_layer[n.layer].append(n)
+        farms = self.by_layer["farm"]
         self.farm = farms[0] if len(farms) == 1 else None
         self._derive()
 
-    # containment with tolerance (T3)
-    def zone(self, n):
-        if n.id not in self._zones:
-            g = n.geom.buffer(self.th["contain_tol_m"])
+    def inside(self, outer, geom):
+        """Containment with tolerance."""
+        if outer.id not in self._zones:
+            g = outer.geom.buffer(self.th["contain_tol_m"])
             shapely.prepare(g)
-            self._zones[n.id] = g
-        return self._zones[n.id]
+            self._zones[outer.id] = g
+        return self._zones[outer.id].covers(geom)
 
-    def inside(self, outer, inner_geom):
-        return self.zone(outer).covers(inner_geom)
-
-    def _place(self, geom, area_tree, areas):
-        """Lowest of area / farm whose footprint contains `geom`."""
-        for i in area_tree.query(geom, predicate="covered_by"):
-            return areas[i].id
+    def _place(self, geom):
+        """The parcel whose footprint contains `geom`, else the farm, else None."""
+        for p in self.by_layer["parcel"]:
+            if self.inside(p, geom):
+                return p.id
         return self.farm.id if self.farm and self.inside(self.farm, geom) else None
 
     def _derive(self):
-        d, th = self.derived, self.th
-        areas, rows, objects = self.by_layer["area"], self.by_layer["row"], self.by_layer["object"]
+        d = self.derived
         for n in self.nodes.values():
             g = n.geom
             p = g if g.geom_type == "Point" else (
                 g.interpolate(0.5, normalized=True) if g.geom_type == "LineString" else g.centroid)
             d[n.id]["position"] = [round(p.x, 3), round(p.y, 3)]
-        for n in self.by_layer["farm"] + areas:
-            d[n.id]["area_m2"] = round(n.geom.area, 1)
+            if g.geom_type == "Polygon" and n.layer in ("farm", "parcel"):
+                d[n.id]["area_m2"] = round(g.area, 1)
+        for p in self.by_layer["parcel"]:
+            d[p.id]["parent"] = self.farm.id if self.farm and self.inside(self.farm, p.geom) else None
 
-        area_tree = shapely.STRtree([self.zone(a) for a in areas])
-        for a in areas:
-            d[a.id]["parent"] = self.farm.id if self.farm and self.inside(self.farm, a.geom) else None
-
-        # rows: parent area, order and strips
-        rows_by_area = defaultdict(list)
-        for r in rows:
+        rows_by_parcel = defaultdict(list)
+        for r in self.by_layer["row"]:
             c = np.asarray(r.geom.coords)
-            d[r.id].update(parent=self._place(r.geom, area_tree, areas), length_m=round(r.geom.length, 3),
-                           heading_deg=heading_deg(*(c[-1] - c[0])))
-            rows_by_area[d[r.id]["parent"]].append(r)
-        for aid, group in rows_by_area.items():
-            heading = _circular_mean_mod180([d[r.id]["heading_deg"] for r in group])
-            normal = np.array([-math.sin(math.radians(heading)), math.cos(math.radians(heading))])
-            offsets = {r.id: float(np.asarray(r.geom.centroid.coords[0]) @ normal) for r in group}
-            ordered = sorted(group, key=lambda r: offsets[r.id])
-            for i, r in enumerate(ordered):
-                d[r.id]["row_index"] = i
-            spacing = self.nodes[aid].props.get("row_spacing_m") if aid in self.nodes else None
-            if not isinstance(spacing, (int, float)) or spacing <= 0:
-                gaps = np.diff([offsets[r.id] for r in ordered])
-                spacing = float(np.median(gaps)) if len(gaps) else None
-            half = spacing / 2 if spacing and spacing > 0 else th["row_strip_m"]
-            self.spacing[aid] = 2 * half
-            for r in group:
-                self.strips[r.id] = _extend(r.geom, th["row_end_m"]).buffer(half, cap_style="flat")
-            if aid in self.nodes and self.nodes[aid].kind == "parcel":
-                d[aid].update(heading_deg=heading, n_rows=len(group),
-                              crops=sorted({r.kind for r in group}))
-
-        # objects: row strip (nearest axis wins), else area, else farm (T4)
-        strip_rows = [self.nodes[rid] for rid in self.strips]
-        strip_tree = shapely.STRtree([self.strips[r.id] for r in strip_rows])
-        for o in objects:
-            hits = [strip_rows[i] for i in strip_tree.query(o.geom, predicate="covered_by")]
-            if hits:
-                ref = o.geom if o.geom.geom_type == "Point" else o.geom.centroid
-                d[o.id]["parent"] = min(hits, key=lambda r: r.geom.distance(ref)).id
-            else:
-                d[o.id]["parent"] = self._place(o.geom, area_tree, areas)
+            d[r.id].update(parent=self._place(r.geom), length_m=round(r.geom.length, 3),
+                           heading_deg=heading_deg(*(c[-1] - c[0])), n_plants=0)
+            rows_by_parcel[d[r.id]["parent"]].append(r)
+        for o in self.by_layer["object"]:
+            d[o.id]["parent"] = self._place(o.geom)
+        for p in self.by_layer["parcel"]:
+            if rows_by_parcel[p.id]:
+                self._derive_parcel(p, rows_by_parcel[p.id])
 
         children = defaultdict(list)
         for fid, v in d.items():
@@ -492,50 +458,39 @@ class FarmIndex:
                 children[v["parent"]].append(fid)
         for pid, kids in children.items():
             d[pid]["children"] = sorted(kids, key=lambda k: sort_key({"id": k, "properties": self.nodes[k].props}))
-        for r in rows:
-            plants = [self.nodes[k] for k in d[r.id].get("children", []) if self.nodes[k].category == "crop"]
-            plants.sort(key=lambda p: r.geom.project(p.geom))
-            for i, p in enumerate(plants):
-                d[p.id]["row_index"] = i
-            d[r.id]["n_plants"] = len(plants)
-        self._derive_overlays()
 
-    def container(self, n):
-        """Footprint that holds all of a node's tree descendants."""
-        return self.strips.get(n.id, n.geom)
-
-    def _derive_overlays(self):
+    def _derive_parcel(self, parcel, rows):
+        """Row order and spacing of a parcel, and its plants: each on the nearest row within reach."""
         d = self.derived
-        roads = self.by_layer["navigation"]
-        top = d[self.farm.id].get("children", []) if self.farm else []
-        direct = defaultdict(list)
-        for z in self.by_layer["overlay"]:
-            zone, members = self.zone(z), []
+        heading = _circular_mean_mod180([d[r.id]["heading_deg"] for r in rows])
+        normal = np.array([-math.sin(math.radians(heading)), math.cos(math.radians(heading))])
+        offsets = {r.id: float(np.asarray(r.geom.centroid.coords[0]) @ normal) for r in rows}
+        ordered = sorted(rows, key=lambda r: offsets[r.id])
+        for i, r in enumerate(ordered):
+            d[r.id]["row_index"] = i
+        spacing = parcel.props.get("row_spacing_m")
+        if not _is_number(spacing) or spacing <= 0:
+            gaps = np.diff([offsets[r.id] for r in ordered])
+            spacing = float(np.median(gaps)) if len(gaps) else 0.0
+        if spacing > 0:
+            self.spacing[parcel.id] = spacing
+        reach = (spacing / 2 if spacing > 0 else self.th["row_half_width_m"]) + self.th["contain_tol_m"]
 
-            def collect(fid):
-                n = self.nodes[fid]
-                if zone.covers(n.geom):
-                    members.append(fid)
-                elif zone.intersects(self.container(n)):
-                    for kid in d[fid].get("children", []):
-                        collect(kid)
-
-            for fid in top:
-                collect(fid)
-            d[z.id]["members"] = members
-            d[z.id]["roads"] = [r.id for r in roads if zone.intersects(r.geom)]
-            for m in members:
-                direct[m].append(z.id)
-
-        def inherit(fid, above):
-            mine = sorted(set(above) | set(direct.get(fid, [])))
-            if mine:
-                d[fid]["overlays"] = mine
-            for kid in d[fid].get("children", []):
-                inherit(kid, mine)
-
-        for fid in top:
-            inherit(fid, [])
+        plants = [o for o in self.by_layer["object"] if o.is_plant and d[o.id]["parent"] == parcel.id]
+        on_row = defaultdict(list)
+        if plants:
+            tree = shapely.STRtree([r.geom for r in ordered])
+            (i, j), dist = tree.query_nearest([p.geom for p in plants], return_distance=True, all_matches=False)
+            for a, b, gap in zip(i.tolist(), j.tolist(), dist.tolist()):
+                if gap <= reach:
+                    d[plants[a].id]["parent"] = ordered[b].id
+                    on_row[ordered[b].id].append(plants[a])
+        for r in ordered:
+            for k, p in enumerate(sorted(on_row[r.id], key=lambda p: r.geom.project(p.geom))):
+                d[p.id]["row_index"] = k
+            d[r.id]["n_plants"] = len(on_row[r.id])
+        d[parcel.id].update(heading_deg=heading, n_rows=len(rows), crops=sorted({r.kind for r in rows}),
+                            n_plants=sum(len(v) for v in on_row.values()))
 
     def lineage(self, fid):
         out = []
@@ -565,12 +520,8 @@ def _attribute_issues(fid, props, spec, schema):
                 out.append(Issue(fid, "error", "G5", f"missing required '{name}'"))
             continue
         t, bad = a["type"], None
-        if t in ("str", "uid_ref") and not isinstance(v, str):
+        if t == "str" and not isinstance(v, str):
             bad = "must be a string"
-        elif t == "enum" and v not in a["values"]:
-            bad = f"'{v}' not in {a['values']}"
-        elif t == "int" and not (isinstance(v, int) and not isinstance(v, bool)):
-            bad = "must be an integer"
         elif t == "float" and not _is_number(v):
             bad = "must be a number"
         elif a.get("unit") == "m" and _is_number(v) and v <= 0:
@@ -597,11 +548,6 @@ def _overlap_issues(nodes, tol, rule, what):
     return out
 
 
-def _parent_tag(idx, pid):
-    n = idx.nodes[pid]
-    return {"farm": {"farm"}, "row": {"row"}}.get(n.layer, {"area", n.kind})
-
-
 def check(fc, schema=None, thresholds=None):
     """Validate `fc` (§5). Returns (issues, FarmIndex)."""
     schema = schema or default_schema()
@@ -609,12 +555,10 @@ def check(fc, schema=None, thresholds=None):
     idx = FarmIndex(fc, schema, thresholds, issues)
     nodes, d, th = idx.nodes, idx.derived, idx.th
     error = lambda fid, rule, msg: issues.append(Issue(fid, "error", rule, msg))  # noqa: E731
-    warn = lambda fid, rule, msg: issues.append(Issue(fid, "warning", rule, msg))  # noqa: E731
 
     # G1
-    n_farms = sum(1 for f in fc.get("features", []) if (f.get("properties") or {}).get("layer") == "farm")
-    if n_farms != 1:
-        error(None, "G1", f"expected exactly one farm feature, found {n_farms}")
+    if len(idx.by_layer["farm"]) != 1:
+        error(None, "G1", f"expected exactly one valid farm feature, found {len(idx.by_layer['farm'])}")
 
     # G2 (format, prefix, counter), G5, G6
     next_id = fc.get("next_id")
@@ -636,72 +580,26 @@ def check(fc, schema=None, thresholds=None):
     outside = lambda n: d[n.id].get("parent") is None  # noqa: E731  already reported by G7
 
     # G8
-    issues.extend(_overlap_issues(idx.by_layer["area"], th["overlap_tol_m"], "G8", "area"))
+    issues.extend(_overlap_issues(idx.by_layer["parcel"], th["overlap_tol_m"], "G8", "parcel"))
 
-    # G9, G12
-    for r in idx.by_layer["row"]:
-        pid = d[r.id]["parent"]
-        if outside(r):
-            continue
-        if nodes[pid].layer != "area":
-            error(r.id, "G9", "row is not inside one area")
-        elif nodes[pid].kind != "parcel":
-            error(r.id, "G9", f"row lies in {nodes[pid].kind} {pid}, not in a parcel")
+    # G9, G11
     rows = idx.by_layer["row"]
+    for r in rows:
+        if not outside(r) and nodes[d[r.id]["parent"]].layer != "parcel":
+            error(r.id, "G9", "row is not inside one parcel")
     for i, j in _intersecting_pairs([r.geom for r in rows]):
         if d[rows[i].id]["parent"] == d[rows[j].id]["parent"]:
-            error(rows[j].id, "G12", f"row crosses {rows[i].id}")
+            error(rows[j].id, "G11", f"row crosses {rows[i].id}")
 
-    # G10, G11
-    for n in idx.by_layer["area"] + idx.by_layer["object"]:
-        pid = d[n.id]["parent"]
-        if outside(n):
+    # G10
+    for n in idx.by_layer["object"]:
+        if not n.is_plant or outside(n):
             continue
-        if n.category in ("crop", "row_support"):
-            if nodes[pid].layer != "row":
-                error(n.id, "G10", f"{n.kind} is not on a row (nearest container: {pid})")
-            elif n.category == "crop" and nodes[pid].kind != n.kind:
-                error(n.id, "G10", f"{n.kind} on a {nodes[pid].kind} row {pid} (one crop per row)")
-        elif not _parent_tag(idx, pid) & set(n.spec["parents"]):
-            error(n.id, "G11", f"a {n.kind} cannot be inside {nodes[pid].kind} {pid} "
-                               f"(allowed: {', '.join(n.spec['parents'])})")
-
-    # G13
-    groups = defaultdict(list)
-    for z in idx.by_layer["overlay"]:
-        excl = z.spec.get("exclusive")
-        if excl is True:
-            groups[(z.kind,)].append(z)
-        elif isinstance(excl, dict):
-            groups[(z.kind, z.props.get(excl["per"]))].append(z)
-    for key, group in groups.items():
-        what = key[0] if len(key) == 1 else f"{key[0]} ({key[1]})"
-        issues.extend(_overlap_issues(group, th["overlap_tol_m"], "G13", f"exclusive {what}"))
-
-    # G14 (every uid_ref attribute)
-    all_ids = {f.get("id"): f for f in fc.get("features", [])}
-    for n in nodes.values():
-        for a in n.spec["attributes"]:
-            ref = n.props.get(a["name"])
-            if a["type"] != "uid_ref" or not isinstance(ref, str) or not ref:
-                continue
-            target = all_ids.get(ref)
-            if target is None:
-                error(n.id, "G14", f"'{a['name']}' refers to missing id {ref}")
-            elif a.get("ref_kind") and (target.get("properties") or {}).get("kind") not in a["ref_kind"]:
-                error(n.id, "G14", f"'{a['name']}' {ref} is not a {' / '.join(a['ref_kind'])}")
-
-    # G15
-    for z in idx.by_layer["overlay"]:
-        if not d[z.id]["members"] and not d[z.id]["roads"]:
-            warn(z.id, "G15", "overlay contains no tree node and no road")
-
-    # G16
-    roads = idx.by_layer["navigation"]
-    for s in (o for o in idx.by_layer["object"] if o.category == "service_point"):
-        dist = min((r.geom.distance(s.geom) for r in roads), default=math.inf)
-        if dist > th["access_m"]:
-            warn(s.id, "G16", f"no road within {th['access_m']} m (nearest: {dist:.1f} m)")
+        parent = nodes[d[n.id]["parent"]]
+        if parent.layer != "row":
+            error(n.id, "G10", f"{n.kind} is not on a row (nearest container: {parent.id})")
+        elif parent.kind != n.kind:
+            error(n.id, "G10", f"{n.kind} on a {parent.kind} row {parent.id} (one crop per row)")
 
     order = {"error": 0, "warning": 1}
     issues.sort(key=lambda i: (order[i.level], i.rule, str(i.id)))
@@ -712,7 +610,7 @@ def validate(fc, schema=None, thresholds=None):
     return check(fc, schema, thresholds)[0]
 
 
-# --- generators (§5 of farm_editor.md) --------------------------------------------------
+# --- generators (docs/guides/farm_editor.md) --------------------------------------------------
 
 def edge_heading(polygon, edge=None):
     """Heading of exterior edge `edge` (index), or of the longest edge."""
@@ -758,20 +656,6 @@ def generate_plants(row, plant_spacing_m, start_offset_m=0.0, end_margin_m=0.0):
     return [row.interpolate(float(s)) for s in dists]
 
 
-def generate_posts(row, post_spacing_m, end_anchors=True, anchor_offset_m=1.0):
-    """(posts, anchors): posts at both row ends and evenly between, at most `post_spacing_m`
-    apart; anchors `anchor_offset_m` beyond the ends."""
-    n = max(1, math.ceil(row.length / post_spacing_m - LENGTH_EPS_M))
-    posts = [row.interpolate(float(s)) for s in np.linspace(0.0, row.length, n + 1)]
-    anchors = []
-    if end_anchors:
-        c = np.asarray(row.coords)
-        for end, nxt in ((c[0], c[1]), (c[-1], c[-2])):
-            v = end - nxt
-            anchors.append(Point(end + v / np.linalg.norm(v) * anchor_offset_m))
-    return posts, anchors
-
-
 def _feature(geom, frame, **props):
     return {"type": "Feature", "properties": props, "geometry": to_geojson(geom, frame)}
 
@@ -794,10 +678,9 @@ def _non_negative(params, key, default=0.0):
     return float(v)
 
 
-def _row_supports(idx, row_ids, kinds=None):
-    """Crop and row-support objects on the given rows (what a replace removes)."""
-    return [k for rid in row_ids for k in idx.derived[rid].get("children", [])
-            if idx.nodes[k].category in ("crop", "row_support") and (kinds is None or idx.nodes[k].kind in kinds)]
+def _plants_on(idx, row_ids):
+    """Plants on the given rows (what a replace removes)."""
+    return [k for rid in row_ids for k in idx.derived[rid].get("children", [])]
 
 
 def _target_rows(idx, ids):
@@ -809,7 +692,7 @@ def _target_rows(idx, ids):
             raise KeyError(f"unknown or invalid feature {fid}")
         if n.layer == "row":
             rows.append(fid)
-        elif n.layer == "area":
+        elif n.layer == "parcel":
             kids = [k for k in idx.derived[fid].get("children", []) if idx.nodes[k].layer == "row"]
             rows += sorted(kids, key=lambda k: idx.derived[k]["row_index"])
         else:
@@ -823,12 +706,12 @@ def make_rows(fc, parcel_id, params, schema=None):
     params: crop, row_spacing_m, headland_m, first_offset_m, count, min_length_m, variety, and
     the heading as heading_deg, or edge (exterior edge index; default the longest), plus
     reverse (run the other way). Returns {features, updates, existing, stats}; `existing`
-    is what a replace removes: the parcel's rows and the plants and supports on them.
+    is what a replace removes: the parcel's rows and the plants on them.
     """
     idx = FarmIndex(fc, schema)
     parcel = idx.nodes.get(parcel_id)
-    if parcel is None or parcel.layer != "area":
-        raise KeyError(f"{parcel_id} is not a valid area")
+    if parcel is None or parcel.layer != "parcel":
+        raise KeyError(f"{parcel_id} is not a valid parcel")
     p = params
     if p.get("crop") not in idx.schema.crops:
         raise ValueError(f"unknown crop {p.get('crop')!r}")
@@ -856,7 +739,7 @@ def make_rows(fc, parcel_id, params, schema=None):
              "length_min_m": round(min(lengths), 2) if lengths else 0,
              "length_max_m": round(max(lengths), 2) if lengths else 0,
              "existing_rows": len(old_rows)}
-    existing = old_rows + _row_supports(idx, old_rows)
+    existing = old_rows + _plants_on(idx, old_rows)
     stats["existing_objects"] = len(existing) - len(old_rows)
     update = {"row_spacing_m": spacing, "headland_m": headland}
     return {"features": feats, "updates": {parcel_id: update}, "existing": existing, "stats": stats}
@@ -878,33 +761,11 @@ def make_plants(fc, target_ids, params, schema=None):
     for rid in rows:
         row = idx.nodes[rid]
         for g in generate_plants(row.geom, spacing, start, margin):
-            feats.append(_feature(g, idx.frame, layer="object", category="crop", kind=row.kind))
+            feats.append(_feature(g, idx.frame, layer="object", kind=row.kind))
         updates[rid] = {"plant_spacing_m": spacing}
-    existing = _row_supports(idx, rows, {k for k in idx.schema.crops})
+    existing = _plants_on(idx, rows)
     stats = {"count": len(feats), "rows": len(rows), "existing_objects": len(existing)}
     return {"features": feats, "updates": updates, "existing": existing, "stats": stats}
-
-
-def make_posts(fc, target_ids, params, schema=None):
-    """Post and end-anchor features (no ids yet) along rows, or along all rows of parcels.
-
-    params: post_spacing_m, end_anchors (bool), anchor_offset_m. Returns {features,
-    updates, existing, stats}; `existing` holds the posts and anchors already on those rows.
-    """
-    idx = FarmIndex(fc, schema)
-    rows = _target_rows(idx, target_ids)
-    spacing = _positive(params, "post_spacing_m")
-    offset = _non_negative(params, "anchor_offset_m", 1.0)
-    if sum(idx.nodes[r].geom.length for r in rows) / spacing > MAX_GENERATED:
-        raise ValueError(f"post spacing {spacing} m gives more than {MAX_GENERATED} posts")
-    feats = []
-    for rid in rows:
-        posts, anchors = generate_posts(idx.nodes[rid].geom, spacing, bool(params.get("end_anchors", True)), offset)
-        for kind, pts in (("post", posts), ("end_anchor", anchors)):
-            feats += [_feature(g, idx.frame, layer="object", category="row_support", kind=kind) for g in pts]
-    existing = _row_supports(idx, rows, {"post", "end_anchor"})
-    stats = {"count": len(feats), "rows": len(rows), "existing_objects": len(existing)}
-    return {"features": feats, "updates": {}, "existing": existing, "stats": stats}
 
 
 def make_offset_rows(fc, row_id, params, schema=None):
@@ -935,12 +796,10 @@ def _summary(idx, fid):
     bits = []
     if "area_m2" in d:
         bits.append(f"{d['area_m2'] / 1e4:.2f} ha" if d["area_m2"] >= 1e4 else f"{d['area_m2']:.0f} m²")
-    if n.layer == "area" and n.kind == "parcel" and d.get("n_rows"):
+    if n.layer == "parcel" and d.get("n_rows"):
         bits.append(f"{d['n_rows']} rows ({', '.join(d['crops'])}), heading {d['heading_deg']:.1f}°")
     if n.layer == "row":
         bits.append(f"#{d.get('row_index')} {d['n_plants']} plants, {d['length_m']:.1f} m")
-    if d.get("overlays"):
-        bits.append("in " + ", ".join(d["overlays"]))
     return n.label() + ("  " + "; ".join(bits) if bits else "")
 
 
@@ -962,15 +821,9 @@ def print_tree(idx, full=False, out=sys.stdout):
         for i, k in enumerate(kids):
             walk(k, "", i == len(kids) - 1)
     orphans = [fid for fid, n in idx.nodes.items()
-               if n.layer in ("area", "row", "object") and idx.derived[fid].get("parent") is None]
+               if n.layer != "farm" and idx.derived[fid].get("parent") is None]
     if orphans:
         out.write(f"outside the farm: {', '.join(orphans)}\n")
-    for z in idx.by_layer["overlay"]:
-        d = idx.derived[z.id]
-        out.write(f"overlay {z.label()}: members {', '.join(d['members']) or '-'}"
-                  + (f"; roads {', '.join(d['roads'])}" if d["roads"] else "") + "\n")
-    for r in idx.by_layer["navigation"]:
-        out.write(f"road {r.label()}: {r.geom.length:.1f} m\n")
 
 
 def main(argv=None):

@@ -131,7 +131,7 @@ edit, which isn't kept.
 
 ## 3. Input data (what goes in)
 
-[isaac_voxeland.launch.xml](../../ros/src/ninsar_bringup/launch/isaac_voxeland.launch.xml) wires up these inputs
+[isaac_voxeland.launch.yaml](../../ros/src/ninsar_bringup/launch/isaac_voxeland.launch.yaml) wires up these inputs
 (camera namespace `/sensor_rig/front_camera`):
 
 | Topic | Type | Used by | For |

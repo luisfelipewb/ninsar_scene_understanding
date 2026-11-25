@@ -5,7 +5,7 @@ import {
   addImagery, fitAll, getMap, goTo, imageryBounds, initMap, isBusy, isMeasuring, setPick, startDraw, startMeasure, stopDraw,
   stopMeasure,
 } from './map.js';
-import { closeTool, isToolOpen, openOffset, openPlants, openPosts, openRows } from './generators.js';
+import { closeTool, isToolOpen, openOffset, openPlants, openRows } from './generators.js';
 import { Frame, frameOf, headingDeg, ringCentroid } from './geo.js';
 import { deleteSelection, initPanels, showTab } from './panels.js';
 import {
@@ -26,12 +26,8 @@ function status(msg, level = '') {
 
 // --- presets: draw a feature of a catalog type -------------------------------------------
 
-function newFeature(entry, kind, geometry, preset = {}) {
-  const properties = { layer: entry.layer };
-  if (entry.category) properties.category = entry.category;
-  properties.kind = kind;
-  for (const a of entry.attributes) if (a.default != null) properties[a.name] = a.default;
-  Object.assign(properties, preset);
+function newFeature(entry, kind, geometry) {
+  const properties = { layer: entry.layer, kind };
   return { type: 'Feature', id: newId(entry.prefix), properties, geometry: roundGeometry(geometry) };
 }
 
@@ -41,7 +37,7 @@ on('preset', ({ button, entry, geometry, kind }) => {
   const color = state.schema.crops[kind]?.color || entry.color;
   startDraw(geometry, { continueDrawing: !!button.continue, color }, (drawn) => {
     if (drawn.type !== geometry) return;
-    const f = newFeature(entry, kind, drawn, button.props);
+    const f = newFeature(entry, kind, drawn);
     if (entry.layer === 'farm' && !state.fc.origin) {  // fix the local frame now; it never moves (§2)
       const [lon, lat] = ringCentroid(f.geometry.coordinates[0]);
       state.fc.origin = { lat: Math.round(lat * 1e8) / 1e8, lon: Math.round(lon * 1e8) / 1e8, alt: 0.0 };
@@ -64,7 +60,7 @@ function insideRing([x, y], ring) {
 function cutHole() {
   const f = state.selection.size === 1 ? byId([...state.selection][0]) : null;
   if (f?.geometry.type !== 'Polygon') {
-    status('Select one area (or other polygon) first, then draw the hole inside it', 'warn');
+    status('Select one parcel (or other polygon) first, then draw the hole inside it', 'warn');
     return;
   }
   closeTool();
@@ -143,7 +139,6 @@ const ACTIONS = {
   tree: async () => { if (state.derivedStale) await validate(); showTab('tree'); },
   generate_rows: openRows,
   generate_plants: openPlants,
-  generate_posts: openPosts,
   offset_row: openOffset,
   cut_hole: cutHole,
 };

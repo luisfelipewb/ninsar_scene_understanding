@@ -35,4 +35,4 @@ The contracts between components. Changing one side of an interface means updati
 | [cloud_in.md](specs/cloud_in.md) | `semantic_cloud_adapter` → Voxeland server and `object_detector` |
 | [detections.md](specs/detections.md) | `object_detector` → its consumers |
 | [farm_geojson.md](specs/farm_geojson.md) | farm editor → GeoJSON → `geojson_to_dsg` |
-| [farm_dsg.md](specs/farm_dsg.md) | farm scene graph builders → planners and queries |
+| [farm_dsg.md](specs/farm_dsg.md) | farm scene graph builders → RViz and queries |

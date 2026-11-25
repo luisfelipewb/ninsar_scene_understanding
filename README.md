@@ -1,7 +1,7 @@
 # ninsar-scene-understanding
 
 NINSAR WP4: scene understanding for farm robots. Robots and a simulated farm feed a perception
-front end and a semantic 3D map, organized as a farm scene graph that planners can query.
+front end and a semantic 3D map, organized as a farm scene graph that can be queried.
 
 | folder | what | runs with |
 |---|---|---|
@@ -28,7 +28,7 @@ Download the `short_tour` bag and its scene graph into `data/`, as described in
 
 ```bash
 # terminal 1: perception, Voxeland mapping and RViz
-ros2 launch ninsar_bringup isaac_voxeland.launch.xml
+ros2 launch ninsar_bringup isaac_voxeland.launch.yaml
 
 # terminal 2: the bag
 ros2 bag play ../data/bags/isaac/short_tour

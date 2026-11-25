@@ -29,7 +29,6 @@ setup(
             "farm_editor = ninsar_farm.editor.serve:main",
             "geojson_to_dsg = ninsar_farm.geojson_to_dsg:main",
             "farm_dsg = ninsar_farm.farm_dsg:main",
-            "make_farm_dsg = ninsar_farm.make_farm_dsg:main",
             "make_isaac_farm_dsg = ninsar_farm.make_isaac_farm_dsg:main",
         ],
     },

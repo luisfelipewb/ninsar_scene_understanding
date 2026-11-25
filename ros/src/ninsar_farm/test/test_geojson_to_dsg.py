@@ -7,7 +7,7 @@ from collections import Counter
 import numpy as np
 import pytest
 import spark_dsg as dsg
-from shapely.geometry import Point, shape
+from shapely.geometry import LineString, box, shape
 
 from ninsar_farm import farm_dsg as fd
 from ninsar_farm import farm_geojson as fg
@@ -28,28 +28,41 @@ def idx(fc):
 
 @pytest.fixture(scope="module")
 def G(fc):
-    return g2d.build(fc, source_path=MINI_FARM)[0]
+    return g2d.build(fc, source="mini_farm.geojson")[0]
 
 
 def relations(G):
     return Counter(fd.relation(e) for e in G.edges)
 
 
-def node_meta(G, u):
-    return fd.meta(G.get_node(fd.symbol(u)).attributes)
-
-
-def nav_edges(G, rel=None):
-    return [(fd.uid(e.source), fd.uid(e.target), fd.meta(e)) for e in G.edges
-            if fd.relation(e) in fd.NAVIGATION and (rel is None or fd.relation(e) == rel)]
+def attrs(G, u):
+    return G.get_node(fd.symbol(u)).attributes
 
 
 def add(fc, geom, **props):
     """Append a feature given in ENU metres; returns its id."""
-    fid = fg.new_id(fc, fg.default_schema().type_of(props)["prefix"])
+    spec = fg.default_schema().type_of(props)
+    fid = fg.new_id(fc, spec["prefix"] if spec else "x")
     fc["features"].append({"type": "Feature", "id": fid, "properties": props,
                            "geometry": fg.to_geojson(geom, fg.frame_of(fc))})
     return fid
+
+
+def edge(rel):
+    info = dsg.EdgeAttributes()
+    info.metadata.set({"relation": rel})
+    return info
+
+
+def add_node(G, sym, kind, label, partition=0):
+    a = dsg.ObjectNodeAttributes()
+    a.semantic_label = label
+    a.metadata.set({"kind": kind})
+    assert G.add_node(fd.OBJECTS, fd.symbol(sym), a, partition)
+
+
+def violated(G):
+    return {(v.rule, v.uid) for v in fd.verify(G)}
 
 
 # --- structure ---------------------------------------------------------------------------
@@ -60,125 +73,70 @@ def test_graph_meets_the_spec(G):
 
 def test_node_and_edge_counts(G):
     counts = {name: (G.get_layer(l, p) if p else G.get_layer(l)).num_nodes() for (l, p), name in fd.LAYERS.items()}
-    assert {k: counts[k] for k in ("FARM", "OVERLAYS", "AREAS", "ROWS", "OBJECTS", "AGENTS")} == \
-        {"FARM": 1, "OVERLAYS": 5, "AREAS": 6, "ROWS": 24, "OBJECTS": 354, "AGENTS": 0}
+    assert counts == {"FARM": 1, "PARCELS": 3, "ROWS": 24, "OBJECTS": 273, "DYNAMIC": 0}
     rel = relations(G)
-    assert (rel["contains"], rel["next_in_row"], rel["adjacent_row"]) == (384, 244, 21)
-    assert rel["adjacent_area"] == 2  # A0-A1 and A4-A5, 10 m apart
+    assert set(rel) == {"contains", "next_in_row", "adjacent_row", "near"}
+    assert (rel["contains"], rel["next_in_row"], rel["adjacent_row"]) == (300, 244, 21)
 
 
 def test_every_feature_is_a_node_with_its_id(G, idx):
-    where = {"farm": (fd.FARM, fd.P0), "overlay": (fd.FARM, fd.OVERLAYS), "area": (fd.AREAS, fd.P0),
-             "row": (fd.ROWS, fd.P0), "object": (fd.OBJECTS, fd.P0)}
     for fid, n in idx.nodes.items():
-        if n.layer == "navigation":
-            assert not G.has_node(fd.symbol(fid))  # roads are sampled into waypoints
-            continue
         node = G.get_node(dsg.NodeSymbol(*fg.parse_id(fid)))
-        assert fd.layer_key(node) == where[n.layer]
-        assert node_meta(G, fid)["uid"] == fid
-        assert node_meta(G, fid)["source"] == "prior" and node_meta(G, fid)["status"] == "expected"
+        assert fd.layer_key(node) == (g2d.GRAPH_LAYER[n.layer], 0)
+        assert fd.meta(node.attributes)["kind"] == n.kind
 
 
-def test_contains_parent_matches_the_derived_tree(G, idx):
-    for fid, n in idx.nodes.items():
-        if n.layer != "navigation" and n.layer != "overlay":
-            assert fd.parent(G, fid) == idx.derived[fid].get("parent"), fid
-    # r13 is in Z3 directly, so spark sees two parents (A1, Z3) and get_parent() gives up
-    assert G.get_node(fd.symbol("r13")).get_parent() is None
-    assert fd.lineage(G, "c0") == idx.lineage("c0") == ["r0", "A0", "F0"]
+def test_tree_is_the_derived_tree_also_for_spark_dsg(G, idx):
+    for fid in idx.nodes:
+        expected = idx.derived[fid].get("parent")
+        assert fd.parent(G, fid) == expected, fid
+        node = G.get_node(fd.symbol(fid))
+        assert node.has_parent() == (expected is not None)
+        assert expected is None or fd.uid(node.get_parent()) == expected
+    assert fd.lineage(G, "c0") == idx.lineage("c0") == ["R0", "P0", "F0"]
+    assert len(fd.descendants(G, "P0")) == 8 + 8 * 17
 
 
-def test_overlay_membership(G, idx):
-    for z in idx.by_layer["overlay"]:
-        tree_members = {m for m in fd.neighbours(G, z.id, "member_of") if not m.startswith("w")}
-        assert tree_members == set(idx.derived[z.id]["members"])
-    plant = next(c for c in idx.derived["r14"]["children"] if idx.nodes[c].category == "crop")
-    assert {"Z1", "Z3"} <= set(fd.overlays(G, plant))
-    assert plant in fd.members(G, "Z3")
-    assert "members" not in node_meta(G, "Z3") and node_meta(G, "Z3")["restriction"] == "caution"
+def test_near_joins_plants_or_buildings_to_other_objects(G):
+    assert len(fd.neighbours(G, "l0", "near")) == 2  # the plants on both sides of the lane
+    kinds = [{fd.meta(attrs(G, n))["kind"] for n in (e.source, e.target)} for e in G.edges if fd.relation(e) == "near"]
+    assert kinds and all(len(k) == 2 and k & {"cabbage", "grapevine", "lemon", "building"} for k in kinds)
 
 
 # --- node attributes ---------------------------------------------------------------------
 
 def test_row_and_parcel_metadata(G, idx):
-    a2 = node_meta(G, "A2")
-    assert a2["heading_deg"] == pytest.approx(30.0) and a2["n_rows"] == 6 and a2["crops"] == ["lemon"]
-    assert a2["row_spacing_m"] == 5.0
-    for r in idx.derived["A2"]["children"]:
-        box = G.get_node(fd.symbol(r)).attributes.bounding_box
-        yaw = math.atan2(box.world_R_center[1, 0], box.world_R_center[0, 0]) % math.pi
-        assert yaw == pytest.approx(math.radians(30.0), abs=1e-3)
-    r0 = node_meta(G, "r0")
-    assert (r0["crop"], r0["row_index"], r0["n_plants"]) == ("grapevine", 0, 17)
+    p2 = fd.meta(attrs(G, "P2"))
+    assert p2["heading_deg"] == pytest.approx(30.0) and p2["crops"] == ["lemon"]
+    assert (p2["n_rows"], p2["n_plants"], p2["row_spacing_m"]) == (6, 42, 5.0)
+    for r in idx.derived["P2"]["children"]:
+        R = attrs(G, r).bounding_box.world_R_center
+        assert math.atan2(R[1, 0], R[0, 0]) % math.pi == pytest.approx(math.radians(30.0), abs=1e-3)
+    r0 = fd.meta(attrs(G, "R0"))
+    assert (r0["kind"], r0["row_index"], r0["n_plants"]) == ("grapevine", 0, 17)
     assert r0["plant_spacing_m"] == pytest.approx(2.0, abs=1e-3)
-    assert all(node_meta(G, c)["variety"] == "gamay" for c in fd.children(G, "r0") if c.startswith("c"))
-    assert "geometry" in r0 and "geometry" not in node_meta(G, "c0")
+    assert all(fd.meta(attrs(G, c))["variety"] == "gamay" for c in fd.children(G, "R0"))
+    assert "geometry" in r0 and "geometry" not in fd.meta(attrs(G, "c0"))
 
 
-def test_bounding_boxes(G, idx):
+def test_boxes_and_labels(G, idx):
     schema = fg.default_schema()
-    c0 = G.get_node(fd.symbol("c0")).attributes
+    c0 = attrs(G, "c0")
     assert np.allclose(c0.bounding_box.dimensions, schema.default_size_m["grapevine"])
     assert c0.position[2] == pytest.approx(schema.default_size_m["grapevine"][2] / 2)
-    assert c0.semantic_label == schema.label_ids["grapevine"] == 7
-    b0 = G.get_node(fd.symbol("B0")).attributes.bounding_box
-    rect = idx.nodes["B0"].geom.minimum_rotated_rectangle
-    assert b0.dimensions[0] * b0.dimensions[1] == pytest.approx(rect.area, rel=1e-3)
+    assert G.get_labelspace(fd.OBJECTS, 0).labels_to_names[c0.semantic_label] == "grapevine"
+    assert set(G.get_labelspace(fd.ROWS, 0).labels_to_names.values()) == set(schema.crops)
+    assert G.get_labelspace(fd.OBJECTS, ord(fd.DYNAMIC)).labels_to_names == {0: "person"}
+    b0 = attrs(G, "b0").bounding_box
+    assert b0.dimensions[0] * b0.dimensions[1] == pytest.approx(idx.nodes["b0"].geom.minimum_rotated_rectangle.area,
+                                                                rel=1e-3)
     assert b0.dimensions[2] == pytest.approx(schema.default_size_m["building"][2])
 
 
-# --- navigation --------------------------------------------------------------------------
-
-def test_lanes_per_parcel_and_crop_access(G, idx):
-    for parcel in ("A0", "A1", "A2"):
-        wps = [n.id.str() for n in G.get_layer(fd.OBJECTS, fd.NAV).nodes
-               if node_meta(G, n.id.str()).get("parcel") == parcel]
-        assert {node_meta(G, w)["lane_index"] for w in wps} == set(range(idx.derived[parcel]["n_rows"] + 1))
-    for fid, n in idx.nodes.items():
-        if n.category != "crop":
-            continue
-        row = idx.derived[fid]["parent"]
-        i, parcel = idx.derived[row]["row_index"], idx.derived[row]["parent"]
-        targets = [node_meta(G, w) for w in fd.neighbours(G, fid, "access")]
-        assert sorted(t["lane_index"] for t in targets) == [i, i + 1], fid
-        assert {t["parcel"] for t in targets} == {parcel}
-
-
-def test_service_point_route_reaches_every_parcel(G, idx):
-    assert fd.neighbours(G, "s0", "access")
-    for parcel in ("A0", "A1", "A2"):
-        row = next(r for r in idx.derived[parcel]["children"] if idx.derived[r]["row_index"] == 0)
-        length, path = fd.route(G, "s0", idx.derived[row]["children"][0])
-        assert path and math.isfinite(length), parcel
-
-
-def test_restricted_area_waypoints(G, idx):
-    in_z3 = [w for w in fd.neighbours(G, "Z3", "member_of") if w.startswith("w")]
-    assert in_z3
-    zone = idx.zone(idx.nodes["Z3"])
-    assert all(zone.covers(Point(G.get_node(fd.symbol(w)).attributes.position[:2])) for w in in_z3)
-    assert not [w for w in fd.neighbours(G, "Z2", "member_of") if w.startswith("w")]
-
-
-def test_entrance_avoids_the_weather_station(G):
-    # e1 stands on the straight line from A1 to the nearest road waypoint
-    entrances = nav_edges(G, "entrance")
-    assert len(entrances) == 3 and not any(m.get("blocked") for _, _, m in entrances)
-
-
-def test_obstacle_on_a_lane_blocks_it_and_routes_detour():
-    fc = fg.load(MINI_FARM)
-    rock = add(fc, Point(-36.0, -40.0), layer="object", category="obstacle", kind="rock")
-    G, _ = g2d.build(fc)
-    assert fd.verify(G) == []
-    blocked = [(a, b) for a, b, m in nav_edges(G) if rock in m.get("blocked_by", [])]
-    assert blocked and all(m["relation"] == "lane" for _, _, m in nav_edges(G) if rock in m.get("blocked_by", []))
-    target = next(c for r in fd.children(G, "A1") for c in fd.children(G, r) if c.startswith("c"))
-    _, path = fd.route(G, "s0", target)
-    assert path
-    hops = {frozenset(p) for p in zip(path, path[1:])}
-    assert not hops & {frozenset(e) for e in blocked}
+def test_footprint_from_geometry_or_box(G, idx):
+    assert fd.footprint(attrs(G, "P1")).hausdorff_distance(idx.nodes["P1"].geom) < 1e-3  # rounded to 1 mm
+    assert fd.footprint(attrs(G, "c0")).area == pytest.approx(0.6 * 0.6)
+    assert shape(fd.meta(attrs(G, "f0"))["geometry"]).geom_type == "LineString"
 
 
 # --- refusal, output, determinism --------------------------------------------------------
@@ -194,65 +152,71 @@ def test_file_with_errors_is_refused(tmp_path):
     assert not out.exists()
 
 
-def test_cli_output_round_trip_and_overrides(tmp_path, G):
+def test_unknown_features_are_left_out_with_a_warning(G):
+    fc = fg.load(MINI_FARM)
+    add(fc, LineString([(0, 0), (5, 5)]), layer="navigation", kind="road")
+    add(fc, box(-5, 20, 5, 30), layer="area", kind="yard")
+    H, issues = g2d.build(fc)
+    assert [(i.level, i.rule) for i in issues] == [("warning", "G3")] * 2
+    assert (H.num_nodes(), H.num_edges()) == (G.num_nodes(), G.num_edges())
+
+
+def test_cli_output_round_trip(tmp_path, G):
     out = tmp_path / "mini_dsg.json"
-    assert g2d.main([MINI_FARM, "-o", str(out), "-q", "--set", "near_m=0.25"]) == 0
+    assert g2d.main([MINI_FARM, "-o", str(out), "-q"]) == 0
     H = dsg.DynamicSceneGraph.load(str(out))
     meta = dict(H.metadata.get())
-    assert meta["thresholds"]["near_m"] == 0.25
-    assert meta["spec_version"] == fd.DSG_SPEC_VERSION and meta["frame"] == "map" and meta["site"] == "mini_farm"
-    assert meta["labelspaces"]["2"] == {"7": "grapevine", "8": "lemon", "9": "cabbage"}
-    assert meta["prior"]["file"] == "mini_farm.geojson" and len(meta["prior"]["sha256"]) == 64
+    assert meta["spec_version"] == fd.DSG_SPEC_VERSION and meta["frame"] == "map"
+    assert meta["site"] == "mini_farm" and meta["source"] == "mini_farm.geojson"
+    assert meta["origin"] == {"lat": 46.3374, "lon": 3.434, "alt": 250.0}
     assert (H.num_nodes(), H.num_edges()) == (G.num_nodes(), G.num_edges())
     assert relations(H) == relations(G)
-    assert H.get_labelspace(fd.ROWS, 0).labels_to_names == {7: "grapevine", 8: "lemon", 9: "cabbage"}
+    assert fd.main(["verify", str(out)]) == 0
 
 
 def test_build_is_deterministic(tmp_path, fc):
     paths = []
     for k in range(2):
         paths.append(tmp_path / f"g{k}.json")
-        g2d.build(copy.deepcopy(fc), source_path=MINI_FARM)[0].save(str(paths[-1]), include_mesh=False)
+        g2d.build(copy.deepcopy(fc))[0].save(str(paths[-1]), include_mesh=False)
     assert paths[0].read_bytes() == paths[1].read_bytes()
 
 
-# --- schema and checker ------------------------------------------------------------------
-
-def test_label_ids_cover_every_class_once():
-    schema = fg.default_schema()
-    classes = {k for t in schema.type_list if t["layer"] == "object" for k in t["kinds"]}
-    assert classes == set(schema.label_ids)
-    assert len(set(schema.label_ids.values())) == len(schema.label_ids)
-    isaac = {"unknown": 2, "fence": 4, "building": 5, "tree": 6, "grapevine": 7, "lemon": 8, "cabbage": 9}
-    assert {k: schema.label_ids[k] for k in isaac} == isaac
-    assert not {0, 1, 3} & set(schema.label_ids.values())
-
-
-def test_object_prefixes_match_the_schema():
-    schema = fg.default_schema()
-    assert {t["prefix"] for t in schema.type_list if t["layer"] == "object"} == fd.OBJECT_PREFIXES
-
+# --- checker -----------------------------------------------------------------------------
 
 def test_verify_catches_tree_violations(G):
     H = G.clone()
-    H.remove_edge(fd.symbol("A0").value, fd.symbol("r0").value)
-    w = next(n.id for n in H.get_layer(fd.OBJECTS, fd.NAV).nodes)
-    info = dsg.EdgeAttributes()
-    info.metadata.set({"relation": "contains"})
-    H.insert_edge(fd.symbol("A1"), w, info)
-    rules = {(v.rule, v.uid) for v in fd.verify(H)}
-    assert ("T1", "r0") in rules
-    assert any(r == "T5" for r, _ in rules)
+    H.remove_edge(fd.symbol("P0").value, fd.symbol("R0").value)
+    H.insert_edge(fd.symbol("R1"), fd.symbol("t0"), edge("contains"))
+    assert {("T", "R0"), ("T", "t0")} <= violated(H)
 
 
-def test_verify_catches_exclusive_overlap(G):
+def test_verify_catches_a_node_outside_its_parcel(G):
     H = G.clone()
-    info = dsg.EdgeAttributes()
-    info.metadata.set({"relation": "member_of"})
-    H.insert_edge(fd.symbol("r0"), fd.symbol("Z1"), info)  # r0 is already in Z0 through A0
-    assert ("O4", "r0") in {(v.rule, v.uid) for v in fd.verify(H)}
+    H.remove_edge(fd.symbol("F0").value, fd.symbol("t0").value)
+    H.insert_edge(fd.symbol("P0"), fd.symbol("t0"), edge("contains"))
+    assert ("T", "t0") in violated(H)
 
 
-def test_geometry_of_areas_is_enu(G, idx):
-    g = shape(node_meta(G, "A1")["geometry"])
-    assert g.hausdorff_distance(idx.nodes["A1"].geom) < 1e-3  # rounded to 1 mm
+def test_people_belong_in_the_dynamic_layer(G):
+    H = G.clone()
+    add_node(H, "h0", "person", 0, ord(fd.DYNAMIC))
+    assert fd.verify(H) == [] and H.get_layer(fd.OBJECTS, fd.DYNAMIC).num_nodes() == 1
+    assert fd.parent(H, "h0") is None
+    H.insert_edge(fd.symbol("h0"), fd.symbol("c0"), edge("near"))
+    assert ("E", "c0-h0") in violated(H) or ("E", "h0-c0") in violated(H)
+
+
+def test_static_and_dynamic_classes_do_not_mix(G):
+    H = G.clone()
+    add_node(H, "h0", "person", 0)
+    add_node(H, "t7", "tree", 3, ord(fd.DYNAMIC))
+    assert {("M", "h0"), ("M", "t7"), ("L", "h0"), ("L", "t7")} <= violated(H)
+
+
+def test_verify_catches_wrong_labels_and_edges(G):
+    H = G.clone()
+    attrs(H, "t0").semantic_label = 0
+    H.insert_edge(fd.symbol("b0"), fd.symbol("t0"), edge("access"))
+    found = violated(H)
+    assert ("M", "t0") in found and any(r == "E" for r, _ in found)

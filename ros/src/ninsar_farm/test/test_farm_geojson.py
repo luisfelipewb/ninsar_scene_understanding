@@ -1,4 +1,4 @@
-"""Checks the farm GeoJSON library: frame, io, ids, derived structure, rules G1-G16, generators."""
+"""Checks the farm GeoJSON library: frame, io, ids, derived structure, rules G1-G11, generators."""
 
 import copy
 import json
@@ -98,40 +98,42 @@ def test_load_without_next_id_recomputes(tmp_path, farm):
 
 def test_derived_tree(farm):
     d = fg.derive(farm)
-    assert d["A0"]["parent"] == "F0" and d["r0"]["parent"] == "A0"
-    assert d["A0"]["n_rows"] == 8 and d["A0"]["crops"] == ["grapevine"] and d["A0"]["heading_deg"] == 0.0
-    assert [d[f"r{i}"]["row_index"] for i in range(8)] == list(range(8))
-    plants = [k for k in d["r0"]["children"] if by_id(farm, k)["properties"]["kind"] == "grapevine"]
-    assert sorted(d[k]["row_index"] for k in plants) == list(range(17)) == [d[k]["row_index"] for k in plants]
-    barn = next(f["id"] for f in farm["features"] if f["properties"].get("name") == "Barn")
-    valve = next(f["id"] for f in farm["features"] if f["properties"]["kind"] == "valve")
-    assert d[barn]["parent"] == "A3" and d[valve]["parent"] == "F0"
+    assert d["P0"]["parent"] == "F0" and d["R0"]["parent"] == "P0"
+    assert d["P0"]["n_rows"] == 8 and d["P0"]["n_plants"] == 8 * 17 and d["P0"]["crops"] == ["grapevine"]
+    assert d["P0"]["heading_deg"] == 0.0
+    assert [d[f"R{i}"]["row_index"] for i in range(8)] == list(range(8))
+    plants = d["R0"]["children"]
+    assert [d[k]["row_index"] for k in plants] == list(range(17)) and d["R0"]["n_plants"] == 17
+    assert d["l0"]["parent"] == "P1"  # in a parcel, between two rows
+    assert all(d[k]["parent"] == "F0" for k in ("b0", "f0", "o0", "t0"))
 
 
 def test_rotated_parcel_heading(farm):
     d = fg.derive(farm)
-    assert d["A2"]["heading_deg"] == pytest.approx(30.0, abs=0.01)
-    assert all(d[f"r{i}"]["heading_deg"] == pytest.approx(30.0, abs=0.01) for i in range(18, 24))
+    assert d["P2"]["heading_deg"] == pytest.approx(30.0, abs=0.01)
+    assert all(d[f"R{i}"]["heading_deg"] == pytest.approx(30.0, abs=0.01) for i in range(18, 24))
 
 
-def test_overlay_membership_highest_node_and_inheritance(farm):
-    d = fg.derive(farm)
-    assert d["Z0"]["members"] == ["A0"]
-    assert d["Z3"]["members"] == ["r13", "r14", "r15", "r16", "r17"]
-    plant = d["r15"]["children"][0]
-    assert d[plant]["overlays"] == ["Z1", "Z3"]
-    assert d["r8"]["overlays"] == ["Z1"]
-    assert d["Z2"]["members"] == ["A4"] and d["Z0"]["roads"] == []
-
-
-def test_nearest_axis_wins_between_strips(farm):
-    d = fg.derive(farm)
-    by_id(farm, "A0")["properties"]["row_spacing_m"] = 4.0  # strips 2 m wide each side: they overlap
-    r0, r1 = (fg.to_enu(by_id(farm, r)["geometry"], fg.frame_of(farm)) for r in ("r0", "r1"))
+def test_plant_goes_to_the_nearest_row_within_reach(farm):
+    r0, r1 = (fg.to_enu(by_id(farm, r)["geometry"], fg.frame_of(farm)) for r in ("R0", "R1"))
     y0, y1 = r0.coords[0][1], r1.coords[0][1]
-    near_r1 = add(farm, Point(-70, y0 + 0.7 * (y1 - y0)), layer="object", category="equipment", kind="soil_sensor")
-    assert fg.derive(farm)[near_r1]["parent"] == "r1"
-    assert d["r0"]["n_plants"] == 17
+    plant = add(farm, Point(-70, y0 + 0.7 * (y1 - y0)), layer="object", kind="grapevine")
+    assert fg.derive(farm)[plant]["parent"] == "R1"
+    by_id(farm, "P0")["properties"]["row_spacing_m"] = 1.0  # reach 0.5 m, the plant is 0.75 m away
+    assert fg.derive(farm)[plant]["parent"] == "P0"
+    assert ("G10", plant) in rules(farm)
+
+
+def test_unknown_types_warn_and_stay_in_the_file(farm, tmp_path):
+    zid = add(farm, box(-5, 20, 5, 30), layer="overlay", kind="restricted_area", restriction="caution")
+    farm["next_id"]["x"] = 1
+    bad = add(farm, Point(0, 0), layer="object", kind="robot")
+    assert rules(farm) == set() and rules(farm, "warning") == {("G3", zid), ("G3", bad)}
+    assert zid not in fg.derive(farm)
+    path = str(tmp_path / "f.geojson")
+    fg.save(path, farm)
+    assert by_id(fg.load(path), zid)["properties"]["restriction"] == "caution"
+    assert fg.parse_id(fg.new_id(farm, "x"))[1] > fg.parse_id(bad)[1]
 
 
 # --- rules (§5) ----------------------------------------------------------------------------
@@ -145,113 +147,78 @@ def _no_farm(fc):
 
 
 def _duplicate_id(fc):
-    fc["features"].append(copy.deepcopy(by_id(fc, "e1")))
+    fc["features"].append(copy.deepcopy(by_id(fc, "o0")))
 
 
 def _wrong_prefix(fc):
-    by_id(fc, "r0")["id"] = "A900"
-    fc["next_id"]["A"] = 1000
+    by_id(fc, "R0")["id"] = "P900"
+    fc["next_id"]["P"] = 1000
 
 
 def _counter_too_high(fc):
-    by_id(fc, "e1")["id"] = f"e{fc['next_id']['e'] + 5}"
-
-
-def _unknown_kind(fc):
-    by_id(fc, "e1")["properties"]["kind"] = "robot"
+    by_id(fc, "o0")["id"] = f"o{fc['next_id']['o'] + 5}"
 
 
 def _wrong_geometry(fc):
-    add(fc, LineString([(0, 0), (5, 5)]), layer="area", kind="yard")
+    add(fc, LineString([(0, 0), (5, 5)]), layer="parcel", kind="parcel")
 
 
 def _bowtie(fc):
-    add(fc, Polygon([(60, -50), (70, -40), (70, -50), (60, -40)]), layer="area", kind="yard")
+    add(fc, Polygon([(60, -50), (70, -40), (70, -50), (60, -40)]), layer="parcel", kind="parcel")
 
 
 def _degenerate_line(fc):
-    add(fc, LineString([(1, 1), (1, 1)]), layer="navigation", kind="road")
+    add(fc, LineString([(1, 1), (1, 1)]), layer="object", kind="fence")
 
 
 def _missing_required(fc):
-    del by_id(fc, "A4")["properties"]["water_type"]
-
-
-def _bad_enum(fc):
-    by_id(fc, "Z2")["properties"]["restriction"] = "forbidden"
+    del by_id(fc, "F0")["properties"]["name"]
 
 
 def _negative_length(fc):
-    by_id(fc, "A0")["properties"]["row_spacing_m"] = -2
+    by_id(fc, "P0")["properties"]["row_spacing_m"] = -2
 
 
 def _reserved_key(fc):
-    by_id(fc, "e1")["properties"]["parent"] = "F0"
+    by_id(fc, "o0")["properties"]["parent"] = "F0"
 
 
 def _outside_farm(fc):
-    add(fc, Point(150, 0), layer="object", category="obstacle", kind="rock")
+    add(fc, Point(150, 0), layer="object", kind="obstacle")
 
 
-def _overlapping_areas(fc):
-    add(fc, box(-60, -45, -45, -35), layer="area", kind="yard")
+def _overlapping_parcels(fc):
+    add(fc, box(-60, -45, -45, -35), layer="parcel", kind="parcel")
 
 
-def _row_in_yard(fc):
-    add(fc, LineString([(25, 45), (80, 45)]), layer="row", kind="cabbage")
-
-
-def _row_outside_areas(fc):
+def _row_outside_parcels(fc):
     add(fc, LineString([(-30, 10), (-10, 10)]), layer="row", kind="cabbage")
 
 
 def _crop_off_row(fc):
-    add(fc, Point(-5, 10), layer="object", category="crop", kind="cabbage")
+    add(fc, Point(-5, 10), layer="object", kind="cabbage")
 
 
 def _crop_on_wrong_row(fc):
-    add(fc, Point(-38, -40), layer="object", category="crop", kind="lemon")
-
-
-def _building_in_row_strip(fc):
-    add(fc, box(-38.3, -40.3, -37.7, -39.7), layer="object", category="structure", kind="shed")
+    add(fc, Point(-38, -40), layer="object", kind="lemon")
 
 
 def _crossing_rows(fc):
     add(fc, LineString([(-39, -45), (-1, -35)]), layer="row", kind="cabbage")
 
 
-def _overlapping_sectors(fc):
-    add(fc, box(-60, -50, -30, -30), layer="overlay", kind="irrigation_sector", valve="e0")
-
-
-def _overlapping_same_scheme(fc):
-    add(fc, box(30, -40, 70, -10), layer="overlay", kind="management_zone", scheme="vigor_2026", value="low")
-
-
-def _missing_valve(fc):
-    by_id(fc, "Z0")["properties"]["valve"] = "e99"
-
-
-def _valve_not_a_valve(fc):
-    by_id(fc, "Z0")["properties"]["valve"] = "e1"
-
-
 RULE_CASES = [
     ("G1", None, _second_farm), ("G1", None, _no_farm),
-    ("G2", "e1", _duplicate_id), ("G2", "A900", _wrong_prefix), ("G2", None, _counter_too_high),
-    ("G3", "e1", _unknown_kind), ("G3", None, _wrong_geometry),
+    ("G2", "o0", _duplicate_id), ("G2", "P900", _wrong_prefix), ("G2", None, _counter_too_high),
+    ("G3", None, _wrong_geometry),
     ("G4", None, _bowtie), ("G4", None, _degenerate_line),
-    ("G5", "A4", _missing_required), ("G5", "Z2", _bad_enum), ("G5", "A0", _negative_length),
-    ("G6", "e1", _reserved_key),
+    ("G5", "F0", _missing_required), ("G5", "P0", _negative_length),
+    ("G6", "o0", _reserved_key),
     ("G7", None, _outside_farm),
-    ("G8", None, _overlapping_areas),
-    ("G9", None, _row_in_yard), ("G9", None, _row_outside_areas),
+    ("G8", None, _overlapping_parcels),
+    ("G9", None, _row_outside_parcels),
     ("G10", None, _crop_off_row), ("G10", None, _crop_on_wrong_row),
-    ("G11", None, _building_in_row_strip),
-    ("G12", None, _crossing_rows),
-    ("G13", None, _overlapping_sectors), ("G13", None, _overlapping_same_scheme),
-    ("G14", "Z0", _missing_valve), ("G14", "Z0", _valve_not_a_valve),
+    ("G11", None, _crossing_rows),
 ]
 
 
@@ -264,28 +231,13 @@ def test_rule_fires(farm, rule, fid, mutate):
         assert (rule, fid) in fired
 
 
-def test_other_scheme_may_overlap(farm):
-    add(farm, box(30, -40, 70, -10), layer="overlay", kind="management_zone", scheme="soil_2025", value="clay")
+def test_shared_parcel_boundary_is_not_an_overlap(farm):
+    add(farm, box(-50, -50, -40, -30), layer="parcel", kind="parcel")  # touches P0 and P1
     assert rules(farm) == set()
 
 
-def test_restricted_areas_may_overlap(farm):
-    add(farm, box(-85, 15, -55, 45), layer="overlay", kind="restricted_area", restriction="caution")
-    assert rules(farm) == set()
-
-
-def test_g15_empty_overlay_warns(farm):
-    zid = add(farm, box(-5, 20, 5, 30), layer="overlay", kind="restricted_area", restriction="caution")
-    assert rules(farm, "warning") == {("G15", zid)}
-
-
-def test_g16_service_point_far_from_road_warns(farm):
-    sid = add(farm, Point(60, 50), layer="object", category="service_point", kind="dock")
-    assert rules(farm, "warning") == {("G16", sid)}
-
-
-def test_shared_area_boundary_is_not_an_overlap(farm):
-    add(farm, box(-50, -50, -40, -30), layer="area", kind="yard")  # touches A0 and A1
+def test_objects_may_stand_between_plants(farm):
+    add(farm, Point(-38, -40), layer="object", kind="obstacle")  # on a row: only plants belong to rows
     assert rules(farm) == set()
 
 
@@ -320,24 +272,21 @@ def test_generate_rows_from_longest_edge():
     assert fg.edge_heading(parcel) % 180 == pytest.approx(45.0)
 
 
-def test_generate_plants_and_posts():
+def test_generate_plants():
     row = LineString([(0, 0), (10, 0)])
     assert [p.x for p in fg.generate_plants(row, 2.0)] == pytest.approx([0, 2, 4, 6, 8, 10])
     assert [p.x for p in fg.generate_plants(row, 2.0, 1.0, 1.0)] == pytest.approx([1, 3, 5, 7, 9])
-    posts, anchors = fg.generate_posts(row, 4.0)
-    assert [p.x for p in posts] == pytest.approx([0, 10 / 3, 20 / 3, 10])
-    assert [(a.x, a.y) for a in anchors] == pytest.approx([(-1, 0), (11, 0)])
 
 
 def test_make_rows_and_plants_features_validate(farm):
-    out = fg.make_rows(farm, "A1", {"edge": 0, "row_spacing_m": 2.0, "headland_m": 1.0, "crop": "cabbage"})
+    out = fg.make_rows(farm, "P1", {"edge": 0, "row_spacing_m": 2.0, "headland_m": 1.0, "crop": "cabbage"})
     assert out["stats"]["existing_rows"] == 10 and out["stats"]["existing_objects"] == 90
-    assert len(out["existing"]) == 100 and out["updates"] == {"A1": {"row_spacing_m": 2.0, "headland_m": 1.0}}
+    assert len(out["existing"]) == 100 and out["updates"] == {"P1": {"row_spacing_m": 2.0, "headland_m": 1.0}}
     farm["features"] = [f for f in farm["features"] if f["id"] not in out["existing"]]
     for f in out["features"]:
-        f["id"] = fg.new_id(farm, "r")
+        f["id"] = fg.new_id(farm, "R")
         farm["features"].append(f)
-    by_id(farm, "A1")["properties"].update(out["updates"]["A1"])
+    by_id(farm, "P1")["properties"].update(out["updates"]["P1"])
     assert len(out["features"]) == 20
     new_rows = [f["id"] for f in out["features"]]
     plants = fg.make_plants(farm, new_rows, {"plant_spacing_m": 0.5})
@@ -346,17 +295,17 @@ def test_make_rows_and_plants_features_validate(farm):
         f["id"] = fg.new_id(farm, "c")
         farm["features"].append(f)
     assert {r for r, _ in rules(farm)} == set()
-    assert fg.derive(farm)["A1"]["n_rows"] == 20
+    assert fg.derive(farm)["P1"]["n_rows"] == 20
 
 
-def test_schema_prefixes_match_dsg_spec():
-    expected = {("farm", None): "F", ("overlay", None): "Z", ("area", None): "A", ("row", None): "r",
-                ("object", "crop"): "c", ("object", "weed"): "k", ("object", "vegetation"): "v",
-                ("object", "row_support"): "i", ("object", "equipment"): "e", ("object", "structure"): "B",
-                ("object", "service_point"): "s", ("object", "movable"): "m", ("object", "obstacle"): "o",
-                ("navigation", None): "R"}
-    got = {(t["layer"], t["category"]): t["prefix"] for t in fg.default_schema().type_list}
-    assert got == expected
+def test_schema_matches_dsg_spec():
+    schema = fg.default_schema()
+    assert {t["id"]: t["prefix"] for t in schema.type_list} == {
+        "farm": "F", "parcel": "P", "row": "R", "plant": "c", "tree": "t", "fence": "f", "building": "b",
+        "obstacle": "o", "landmark": "l"}
+    assert schema.object_classes == ["cabbage", "grapevine", "lemon", "tree", "fence", "building", "obstacle"] + [
+        f"landmark_d{n}" for n in (4, 6, 8, 10, 12, 20)]
+    assert schema.dynamic == {"person": {"prefix": "h"}}
 
 
 def test_workflow_buttons_name_existing_types():
@@ -365,59 +314,36 @@ def test_workflow_buttons_name_existing_types():
         for b in step["buttons"]:
             if "action" in b:
                 continue
-            t = schema.entry(b["layer"], b.get("category"), b.get("kind"))
+            t = schema.entry(b["type"])
             assert t is not None, b
             assert b.get("geometry", t["geometry"][0]) in t["geometry"], b
-            for key, value in b.get("props", {}).items():
-                attr = next(a for a in t["attributes"] if a["name"] == key)
-                assert attr["type"] != "enum" or value in attr["values"], b
 
 
 def test_make_rows_reverse_and_typed_heading(farm):
     base = {"row_spacing_m": 4.0, "headland_m": 2.0, "crop": "cabbage"}
-    fwd = fg.make_rows(farm, "A1", {**base, "heading_deg": 90})
-    rev = fg.make_rows(farm, "A1", {**base, "heading_deg": 90, "reverse": True})
+    fwd = fg.make_rows(farm, "P1", {**base, "heading_deg": 90})
+    rev = fg.make_rows(farm, "P1", {**base, "heading_deg": 90, "reverse": True})
     assert fwd["stats"]["heading_deg"] == 90 and rev["stats"]["heading_deg"] == 270
     a, b = fwd["features"][0]["geometry"]["coordinates"], rev["features"][-1]["geometry"]["coordinates"]
     assert a[0] == pytest.approx(b[-1], abs=1e-7) and a[-1] == pytest.approx(b[0], abs=1e-7)
     assert fwd["stats"]["length_min_m"] == pytest.approx(16.0, abs=0.01)
 
 
-def test_plants_and_posts_accept_a_parcel(farm):
-    plants = fg.make_plants(farm, ["A0"], {"plant_spacing_m": 4.0})
+def test_plants_accept_a_parcel(farm):
+    plants = fg.make_plants(farm, ["P0"], {"plant_spacing_m": 4.0})
     assert plants["stats"] == {"count": 8 * 9, "rows": 8, "existing_objects": 8 * 17}
-    assert set(plants["updates"]) == {f"r{i}" for i in range(8)}
-    posts = fg.make_posts(farm, ["A0"], {"post_spacing_m": 8.0, "end_anchors": False})
-    assert posts["stats"] == {"count": 8 * 5, "rows": 8, "existing_objects": 8 * (8 + 2)}  # 8 posts + 2 anchors
-    assert {f["properties"]["kind"] for f in posts["features"]} == {"post"}
+    assert set(plants["updates"]) == {f"R{i}" for i in range(8)}
 
 
 @pytest.mark.parametrize("call", [
-    lambda fc: fg.make_rows(fc, "A1", {"row_spacing_m": 0, "crop": "cabbage"}),
-    lambda fc: fg.make_rows(fc, "A1", {"row_spacing_m": 0.0001, "crop": "cabbage"}),
-    lambda fc: fg.make_rows(fc, "A1", {"row_spacing_m": 2, "crop": "banana"}),
-    lambda fc: fg.make_rows(fc, "A1", {"row_spacing_m": 2, "headland_m": -1, "crop": "cabbage"}),
-    lambda fc: fg.make_plants(fc, ["r0"], {"plant_spacing_m": -1}),
-    lambda fc: fg.make_plants(fc, ["A0"], {"plant_spacing_m": 0.0001}),
-    lambda fc: fg.make_plants(fc, ["e1"], {"plant_spacing_m": 1}),
+    lambda fc: fg.make_rows(fc, "P1", {"row_spacing_m": 0, "crop": "cabbage"}),
+    lambda fc: fg.make_rows(fc, "P1", {"row_spacing_m": 0.0001, "crop": "cabbage"}),
+    lambda fc: fg.make_rows(fc, "P1", {"row_spacing_m": 2, "crop": "banana"}),
+    lambda fc: fg.make_rows(fc, "P1", {"row_spacing_m": 2, "headland_m": -1, "crop": "cabbage"}),
+    lambda fc: fg.make_plants(fc, ["R0"], {"plant_spacing_m": -1}),
+    lambda fc: fg.make_plants(fc, ["P0"], {"plant_spacing_m": 0.0001}),
+    lambda fc: fg.make_plants(fc, ["o0"], {"plant_spacing_m": 1}),
 ])
 def test_generators_reject_bad_parameters(farm, call):
     with pytest.raises((ValueError, KeyError)):
         call(farm)
-
-
-def test_end_anchors_belong_to_their_row_at_tight_spacing(farm):
-    rows = fg.make_rows(farm, "A1", {"heading_deg": 90, "row_spacing_m": 2.0, "headland_m": 2.0, "crop": "cabbage"})
-    farm["features"] = [f for f in farm["features"] if f["id"] not in rows["existing"]]
-    for f in rows["features"]:
-        f["id"] = fg.new_id(farm, "r")
-        farm["features"].append(f)
-    by_id(farm, "A1")["properties"].update(rows["updates"]["A1"])
-    posts = fg.make_posts(farm, ["A1"], {"post_spacing_m": 5.0, "anchor_offset_m": 1.0})
-    for f in posts["features"]:
-        f["id"] = fg.new_id(farm, "i")
-        farm["features"].append(f)
-    assert rules(farm) == set()
-    d = fg.derive(farm)
-    anchors = [f["id"] for f in posts["features"] if f["properties"]["kind"] == "end_anchor"]
-    assert all(d[a]["parent"].startswith("r") for a in anchors)

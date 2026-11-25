@@ -19,26 +19,24 @@ const listeners = {};
 export function on(evt, fn) { (listeners[evt] ||= []).push(fn); }
 export function emit(evt, arg) { (listeners[evt] || []).forEach((fn) => fn(arg)); }
 
-export const LAYER_ORDER = ['farm', 'area', 'overlay', 'row', 'navigation', 'object'];  // draw order
+export const LAYER_ORDER = ['farm', 'parcel', 'row', 'object'];  // draw order
 export const ID_RE = /^([A-Za-z])(\d+)$/;
-export const COMMON_KEYS = new Set(['layer', 'category', 'kind', 'name', 'description']);
+export const COMMON_KEYS = new Set(['layer', 'kind', 'name', 'description']);
 
 // --- schema helpers -----------------------------------------------------------------
 
 export function typeOf(props) {
   if (!props) return null;
-  return state.schema.types.find((t) => t.layer === props.layer && t.category === (props.category ?? null)
-    && t.kinds.includes(props.kind)) || null;
+  return state.schema.types.find((t) => t.layer === props.layer && t.kinds.includes(props.kind)) || null;
 }
 
-export function entryFor(layer, category = null, kind = null) {
-  return state.schema.types.find((t) => t.layer === layer && t.category === (category ?? null)
-    && (kind == null || t.kinds.includes(kind))) || null;
+export function entryFor(id) {
+  return state.schema.types.find((t) => t.id === id) || null;
 }
 
 export function colorOf(props) {
   const crop = state.schema.crops[props?.kind];
-  if (crop && (props.layer === 'row' || props.category === 'crop')) return crop.color;
+  if (crop && (props.layer === 'row' || props.layer === 'object')) return crop.color;
   return typeOf(props)?.color || '#888888';
 }
 

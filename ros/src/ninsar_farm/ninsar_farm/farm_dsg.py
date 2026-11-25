@@ -1,20 +1,14 @@
 #!/usr/bin/env python3
-"""Farm scene graph (docs/specs/farm_dsg.md) as code: layers, the graph builder, the query
-helpers of spec §8 and a checker for the spec rules.
+"""Farm scene graph (docs/specs/farm_dsg.md) as code: layers, the graph builder, query helpers and
+a checker for the spec rules.
 
-spark_dsg makes every higher-layer neighbour a parent, so a node in an overlay has more than
-one spark parent and get_parent() returns None. The helpers here follow `contains` edges
-only (spec §2); use them instead of get_parent()/parents().
-
-Helpers take a node as a uid string ("r13"), a NodeSymbol or a raw id, and return uid strings.
+Helpers take a node as an id string ("R13"), a NodeSymbol or a raw id, and return id strings.
 
 Usage:
   ros2 run ninsar_farm farm_dsg verify GRAPH.json   # exit 1 on errors
   ros2 run ninsar_farm farm_dsg summary GRAPH.json
 """
 import argparse
-import heapq
-import math
 import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass
@@ -22,51 +16,29 @@ from dataclasses import dataclass
 import numpy as np
 import shapely
 import spark_dsg as dsg
-from shapely.geometry import Point, shape
+from shapely.geometry import Point, Polygon, shape
 
-DSG_SPEC_VERSION = "0.1"
+from ninsar_farm.farm_geojson import default_schema
 
-OBJECTS, ROWS, AREAS, FARM = 1, 2, 3, 4
-NAV, AGENTS, OVERLAYS = "n", "a", "o"  # partitions of OBJECTS, OBJECTS, FARM
-P0 = 0
+DSG_SPEC_VERSION = "0.2"
 
-# (layer, partition) -> name; a partition is its character, partition 0 is 0
-LAYERS = {(FARM, P0): "FARM", (FARM, OVERLAYS): "OVERLAYS", (AREAS, P0): "AREAS", (ROWS, P0): "ROWS",
-          (OBJECTS, P0): "OBJECTS", (OBJECTS, NAV): "NAVIGATION", (OBJECTS, AGENTS): "AGENTS"}
-OBJECT_PREFIXES = set("ckvieBsmo")  # spec §5.1
-PREFIXES = {(FARM, P0): {"F"}, (FARM, OVERLAYS): {"Z"}, (AREAS, P0): {"A"}, (ROWS, P0): {"r"},
-            (OBJECTS, P0): OBJECT_PREFIXES, (OBJECTS, NAV): {"w"}, (OBJECTS, AGENTS): {"a"}}
-ATTRIBUTE_CLASSES = {(OBJECTS, P0): "ObjectNodeAttributes", (OBJECTS, AGENTS): "AgentNodeAttributes"}
+OBJECTS, ROWS, PARCELS, FARM = 1, 2, 3, 4
+DYNAMIC = "d"  # partition of OBJECTS: things that move, kept apart from the static farm
 
-TREE = {"contains"}
-OVERLAY = {"member_of"}
-SPATIAL = {"next_in_row", "adjacent_row", "adjacent_area", "near"}
-NAVIGATION = {"lane", "headland", "road", "entrance"}
-ACCESS = {"access"}
-AGENT = {"at"}
-WEIGHTED = SPATIAL | NAVIGATION | ACCESS  # weight = planar distance (spec §8)
+# (layer, partition) -> name; a partition is its character, or 0
+LAYERS = {(FARM, 0): "FARM", (PARCELS, 0): "PARCELS", (ROWS, 0): "ROWS", (OBJECTS, 0): "OBJECTS",
+          (OBJECTS, DYNAMIC): "DYNAMIC"}
 
-_MEMBERS = [(OBJECTS, P0), (ROWS, P0), (AREAS, P0), (OBJECTS, NAV)]
-EDGE_RULES = {  # relation -> allowed unordered endpoint pairs; `contains` is checked by T1/T2/T5
-    "member_of": [(m, (FARM, OVERLAYS)) for m in _MEMBERS],
-    "next_in_row": [((OBJECTS, P0), (OBJECTS, P0))],
-    "adjacent_row": [((ROWS, P0), (ROWS, P0))],
-    "adjacent_area": [((AREAS, P0), (AREAS, P0))],
-    "near": [((OBJECTS, P0), (OBJECTS, P0))],
-    "access": [((OBJECTS, P0), (OBJECTS, NAV))],
-    **{rel: [((OBJECTS, NAV), (OBJECTS, NAV))] for rel in NAVIGATION},
-    "at": [((OBJECTS, AGENTS), (OBJECTS, NAV))],
-}
-EXCLUSIVE = {"irrigation_sector": None, "management_zone": "scheme"}  # spec §4 O4: kind -> per attribute
-SOURCES, STATUSES = {"prior", "perceived"}, {"expected", "confirmed", "missing"}
-GRAPH_METADATA = ("spec_version", "site", "origin", "frame", "units", "thresholds", "labelspaces")
-NAV_COLORS = {"lane": (190, 190, 190), "headland": (120, 120, 120), "road": (40, 40, 40), "yard": (160, 160, 120)}
+# relation -> layers it joins; `contains` is checked as a tree
+SPATIAL = {"next_in_row": OBJECTS, "adjacent_row": ROWS, "near": OBJECTS}
+GRAPH_METADATA = ("spec_version", "site", "frame", "units", "source")
+CONTAIN_TOL_M = 0.10
 
 
-# --- ids --------------------------------------------------------------------------------
+# --- ids and attributes -----------------------------------------------------------------
 
 def symbol(node):
-    """uid string, NodeSymbol or raw id -> NodeSymbol."""
+    """Id string, NodeSymbol or raw id -> NodeSymbol."""
     if isinstance(node, dsg.NodeSymbol):
         return node
     if isinstance(node, str):
@@ -81,7 +53,7 @@ def uid(node):
 def layer_key(node):
     """(layer, partition) of a SceneGraphNode, with the partition as its character or 0."""
     k = node.layer
-    return (k.layer, chr(k.partition) if k.partition else P0)
+    return (k.layer, chr(k.partition) if k.partition else 0)
 
 
 def all_nodes(G):
@@ -104,75 +76,100 @@ def planar_distance(G, a, b):
     return float(np.hypot(pa[0] - pb[0], pa[1] - pb[1]))
 
 
+def hex_rgb(color):
+    c = color.lstrip("#")
+    return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def footprint(attrs):
+    """Planar footprint of a node: its `geometry` unless that is a point, else its box."""
+    g = meta(attrs).get("geometry")
+    if g:
+        return shape(g)
+    b = attrs.bounding_box
+    half = np.diag(np.asarray(b.dimensions, dtype=float)[:2] / 2)
+    corners = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) @ half
+    R = np.asarray(b.world_R_center, dtype=float)[:2, :2]
+    return Polygon(corners @ R.T + np.asarray(b.world_P_center, dtype=float)[:2])
+
+
 # --- builder ----------------------------------------------------------------------------
 
 class FarmGraph:
-    """An empty graph with the spec layers, plus node/edge helpers that keep the conventions."""
+    """An empty graph with the spec layers and labelspaces, plus node/edge helpers."""
 
-    def __init__(self):
+    def __init__(self, schema=None):
+        self.schema = schema or default_schema()
         self.G = dsg.DynamicSceneGraph(empty=True)
         for (layer, partition), name in LAYERS.items():
             if partition:
                 self.G.add_layer(layer, partition, name=name)
             else:
                 self.G.add_layer(layer, name=name)
+        self.labels = {c: i for i, c in enumerate(self.schema.object_classes)}
+        self.G.set_labelspace(dsg.Labelspace({i: c for c, i in self.labels.items()}), OBJECTS, 0)
+        self.G.set_labelspace(dsg.Labelspace({self.labels[c]: c for c in self.schema.crops}), ROWS, 0)
+        self.G.set_labelspace(dsg.Labelspace(dict(enumerate(self.schema.dynamic))), OBJECTS, ord(DYNAMIC))
 
-    def add(self, sym, layer, partition=P0, cls=dsg.SemanticNodeAttributes, name="", position=(0, 0, 0),
-            color=(0, 0, 0), box=None, label=None, metadata=None):
-        """Add a node; `box` is (dims xyz, yaw rad[, centre xyz]), centred on `position` by default."""
-        attrs = cls()
+    def add(self, sym, layer, kind, name, position, box, metadata=None):
+        """Add a node of the static farm; `box` is (dims xyz, yaw rad[, centre xyz]), centred on
+        `position` by default."""
+        attrs = dsg.ObjectNodeAttributes() if layer == OBJECTS else dsg.SemanticNodeAttributes()
         attrs.position = np.array(position, dtype=np.float64)
-        if hasattr(attrs, "name"):
-            attrs.name = name
-            attrs.color = np.array(color, dtype=np.uint8)
-        if label is not None:
-            attrs.semantic_label = label
-        if box is not None:
-            dims, yaw, centre = (*box, position) if len(box) == 2 else box
-            attrs.bounding_box = dsg.BoundingBox(np.array(dims, dtype=np.float32),
-                                                 np.array(centre, dtype=np.float32), float(yaw))
-        if metadata:
-            attrs.metadata.set(metadata)
-        assert self.G.add_node(layer, sym, attrs, partition), sym.str()
-        return sym
+        attrs.name = name
+        level = {OBJECTS: "object", ROWS: "row", PARCELS: "parcel", FARM: "farm"}[layer]
+        attrs.color = np.array(hex_rgb(self.schema.color(level, kind)), dtype=np.uint8)
+        if layer in (OBJECTS, ROWS):
+            attrs.semantic_label = self.labels[kind]
+        dims, yaw, centre = (*box, position) if len(box) == 2 else box
+        attrs.bounding_box = dsg.BoundingBox(np.array(dims, dtype=np.float32),
+                                             np.array(centre, dtype=np.float32), float(yaw))
+        attrs.metadata.set({"kind": kind, **(metadata or {})})
+        assert self.G.add_node(layer, symbol(sym), attrs), uid(sym)
+        return uid(sym)
 
-    def link(self, a, b, rel, **metadata):
-        """Edge a -> b tagged with `relation`; weighted relations get the planar distance."""
+    def link(self, a, b, rel):
+        """Edge a -> b tagged with `relation`; spatial relations get the planar distance."""
         info = dsg.EdgeAttributes()
-        if rel in WEIGHTED:
+        if rel in SPATIAL:
             info.weight = planar_distance(self.G, a, b)
             info.weighted = True
-        info.metadata.set({"relation": rel, **metadata})
+        info.metadata.set({"relation": rel})
         assert self.G.insert_edge(symbol(a), symbol(b), info), (uid(a), uid(b), rel)
 
+    def link_near(self, near_m):
+        """`near`: a plant or building and any other kind of object, closer than `near_m`."""
+        targets, others = [], []
+        for n in sorted(self.G.get_layer(OBJECTS).nodes, key=lambda n: n.id.value):
+            kind = meta(n.attributes)["kind"]
+            (targets if kind in self.schema.crops or kind == "building" else others).append(n)
+        if not targets or not others:
+            return
+        tree = shapely.STRtree([footprint(n.attributes) for n in targets])
+        i, j = tree.query([footprint(n.attributes) for n in others], predicate="dwithin", distance=near_m)
+        for a, b in sorted(zip(i.tolist(), j.tolist())):
+            self.link(others[a].id, targets[b].id, "near")
 
-# --- queries (spec §8) ------------------------------------------------------------------
 
-def edges_of(G, node, rel=None):
-    """(neighbour uid, edge) pairs of `node`, optionally only for relation `rel`."""
-    sym = symbol(node)
-    for other in G.get_node(sym).connections():
-        e = G.get_edge(sym.value, other)
-        if rel is None or relation(e) == rel:
-            yield uid(other), e
-
+# --- queries ----------------------------------------------------------------------------
 
 def neighbours(G, node, rel):
-    return [n for n, _ in edges_of(G, node, rel)]
+    """Nodes joined to `node` by an edge of relation `rel`."""
+    sym = symbol(node)
+    return [uid(o) for o in G.get_node(sym).connections() if relation(G.get_edge(sym.value, o)) == rel]
 
 
 def parent(G, node):
-    """The `contains` neighbour in a higher layer, or None (spec §8 parent(n))."""
-    layer = G.get_node(symbol(node)).layer.layer
-    return next((n for n in neighbours(G, node, "contains") if G.get_node(symbol(n)).layer.layer > layer), None)
+    n = G.get_node(symbol(node))
+    return uid(n.get_parent()) if n.has_parent() else None
 
 
 def children(G, node):
-    layer = G.get_node(symbol(node)).layer.layer
-    return [n for n in neighbours(G, node, "contains") if G.get_node(symbol(n)).layer.layer < layer]
+    return [uid(c) for c in G.get_node(symbol(node)).children()]
 
 
 def lineage(G, node):
+    """Parents up to the farm."""
     out, n = [], parent(G, node)
     while n is not None:
         out.append(n)
@@ -189,259 +186,116 @@ def descendants(G, node):
     return out
 
 
-def _is_overlay(G, n):
-    return layer_key(G.get_node(symbol(n))) == (FARM, OVERLAYS)
-
-
-def overlays(G, node):
-    """Overlays linked to `node` or to any of its ancestors (membership is inherited, O3)."""
-    found = set()
-    for n in [uid(node)] + lineage(G, node):
-        found.update(z for z in neighbours(G, n, "member_of") if _is_overlay(G, z))
-    return sorted(found, key=lambda z: symbol(z).category_id)
-
-
-def members(G, overlay):
-    """Nodes linked to the overlay plus their tree descendants."""
-    out = set()
-    for m in neighbours(G, overlay, "member_of"):
-        out.add(m)
-        out.update(descendants(G, m))
-    return out
-
-
-def no_entry_waypoints(G):
-    out = set()
-    for z in G.get_layer(FARM, OVERLAYS).nodes:
-        if meta(z.attributes).get("restriction") == "no_entry":
-            out.update(n for n in neighbours(G, z.id, "member_of")
-                       if layer_key(G.get_node(symbol(n))) == (OBJECTS, NAV))
-    return out
-
-
-def route(G, start, goal, avoid_blocked=True, avoid_no_entry=True):
-    """Shortest path over navigation edges; `access` edges only at the two ends.
-
-    Returns (length m, [uids]) or (inf, [])."""
-    start, goal = symbol(start).value, symbol(goal).value
-    banned = {symbol(w).value for w in no_entry_waypoints(G)} - {start, goal} if avoid_no_entry else set()
-    adj = defaultdict(list)
-    for e in G.edges:
-        m = e.info.metadata.get()
-        rel = m.get("relation")
-        usable = rel in NAVIGATION or (rel == "access" and {start, goal} & {e.source, e.target})
-        if usable and not (avoid_blocked and m.get("blocked")) and not banned & {e.source, e.target}:
-            adj[e.source].append((e.target, e.info.weight))
-            adj[e.target].append((e.source, e.info.weight))
-    dist, prev, queue = {start: 0.0}, {}, [(0.0, start)]
-    while queue:
-        d, n = heapq.heappop(queue)
-        if n == goal:
-            path = [n]
-            while path[-1] != start:
-                path.append(prev[path[-1]])
-            return d, [uid(p) for p in reversed(path)]
-        if d > dist[n]:
-            continue
-        for m, w in adj[n]:
-            if d + w < dist.get(m, math.inf):
-                dist[m], prev[m] = d + w, n
-                heapq.heappush(queue, (d + w, m))
-    return math.inf, []
-
-
 # --- checker ----------------------------------------------------------------------------
 
 @dataclass
 class Violation:
     rule: str
-    uid: object  # node uid, "a-b" for an edge, or None for the graph
+    uid: object  # node id, "a-b" for an edge, or None for the graph
     message: str
-    level: str = "error"
 
 
-def verify(G):
-    """Check the spec rules that can be read from the graph alone. Returns Violations."""
+def verify(G, schema=None):
+    """Check the rules of docs/specs/farm_dsg.md. Returns Violations."""
+    schema = schema or default_schema()
+    prefixes = {k: {schema.types[(layer, kind)]["prefix"]} for k, layer, kind in
+                (((FARM, 0), "farm", "farm"), ((PARCELS, 0), "parcel", "parcel"))}
+    prefixes[(ROWS, 0)] = {schema.entry("row")["prefix"]}
+    prefix_of = {c: schema.types[("object", c)]["prefix"] for c in schema.object_classes}
+    prefix_of.update({c: v["prefix"] for c, v in schema.dynamic.items()})
+    prefixes[(OBJECTS, 0)] = {prefix_of[c] for c in schema.object_classes}
+    prefixes[(OBJECTS, DYNAMIC)] = {prefix_of[c] for c in schema.dynamic}
+
     out = []
     err = lambda rule, who, msg: out.append(Violation(rule, who, msg))  # noqa: E731
-    gmeta = dict(G.metadata.get())
-    tol = float((gmeta.get("thresholds") or {}).get("contain_tol_m", 0.1))
 
     # graph metadata and layers
+    gmeta = dict(G.metadata.get())
     for k in GRAPH_METADATA:
         if k not in gmeta:
             err("M", None, f"graph metadata has no '{k}'")
-    names = G.layer_names
+    if gmeta.get("spec_version") not in (None, DSG_SPEC_VERSION):
+        err("M", None, f"spec_version {gmeta['spec_version']!r}, expected {DSG_SPEC_VERSION!r}")
     for (layer, partition), name in LAYERS.items():
-        key = names.get(name)
-        if key is None or key.layer != layer or (chr(key.partition) if key.partition else P0) != partition:
+        key = G.layer_names.get(name)
+        if key is None or key.layer != layer or (chr(key.partition) if key.partition else 0) != partition:
             err("L", None, f"layer {name} missing or not at {layer}/{partition}")
+    if any(v.rule == "L" for v in out):
+        return out
 
     # nodes
-    nodes = {}
+    nodes, kinds = {}, {}
     for node in all_nodes(G):
         u, key, a = node.id.str(), layer_key(node), node.attributes
-        nodes[u] = (key, node)
-        m = meta(a)
-        if node.id.category not in PREFIXES.get(key, set()):
-            err("L", u, f"prefix '{node.id.category}' not allowed in layer {LAYERS.get(key, key)}")
-        cls = ATTRIBUTE_CLASSES.get(key, "SemanticNodeAttributes")
+        nodes[u], kinds[u] = (key, node), meta(a).get("kind")
+        if key not in LAYERS:
+            err("L", u, f"in unknown layer {key}")
+            continue
+        if node.id.category not in prefixes[key]:
+            err("L", u, f"prefix '{node.id.category}' not allowed in {LAYERS[key]}")
+        cls = "ObjectNodeAttributes" if key[0] == OBJECTS else "SemanticNodeAttributes"
         if type(a).__name__ != cls:
             err("L", u, f"attributes are {type(a).__name__}, expected {cls}")
-        if m.get("uid") != u:
-            err("M", u, f"metadata uid {m.get('uid')!r} differs from the node symbol")
-        if not m.get("kind"):
-            err("M", u, "no metadata kind")
-        if key != (OBJECTS, AGENTS):
-            if m.get("source") not in SOURCES:
-                err("M", u, f"source {m.get('source')!r} not in {sorted(SOURCES)}")
-            if m.get("status") not in STATUSES:
-                err("M", u, f"status {m.get('status')!r} not in {sorted(STATUSES)}")
-            if not isinstance(m.get("modified"), bool):
-                err("M", u, "modified must be a bool")
-            c = m.get("confidence")
-            if c is not None and not 0.0 <= c <= 1.0:
-                err("M", u, f"confidence {c} outside [0, 1]")
-        if key in ((OBJECTS, P0), (ROWS, P0)):
-            names_ = G.get_labelspace(key[0], 0).labels_to_names
-            if a.semantic_label not in names_:
-                err("M", u, f"semantic_label {a.semantic_label} not in the layer {key[0]} labelspace")
-    farms = [u for u, (key, _) in nodes.items() if key == (FARM, P0)]
+        allowed = {(FARM, 0): ["farm"], (PARCELS, 0): ["parcel"], (ROWS, 0): schema.crops,
+                   (OBJECTS, 0): schema.object_classes, (OBJECTS, DYNAMIC): schema.dynamic}[key]
+        if kinds[u] not in allowed:
+            err("M", u, f"kind {kinds[u]!r} not allowed in {LAYERS[key]}")
+            continue
+        if key[0] == OBJECTS and node.id.category != prefix_of[kinds[u]]:
+            err("L", u, f"prefix of a {kinds[u]} is '{prefix_of[kinds[u]]}'")
+        if key[0] in (OBJECTS, ROWS):
+            names = G.get_labelspace(key[0], ord(DYNAMIC) if key[1] else 0).labels_to_names
+            if names.get(a.semantic_label) != kinds[u]:
+                err("M", u, f"semantic_label {a.semantic_label} is {names.get(a.semantic_label)!r}, kind {kinds[u]!r}")
+    farms = [u for u, (key, _) in nodes.items() if key == (FARM, 0)]
     if len(farms) != 1:
-        err("T1", None, f"expected one farm node, found {len(farms)}")
+        err("T", None, f"expected one farm node, found {len(farms)}")
 
     # edges
-    tree_parents = defaultdict(list)
-    direct_overlays = defaultdict(list)
+    parents = defaultdict(list)
     for e in G.edges:
-        a, b = uid(e.source), uid(e.target)
-        who, m = f"{a}-{b}", meta(e)
-        rel = m.get("relation")
-        ka, kb = nodes[a][0], nodes[b][0]
-        if rel == "contains":
-            if ka[1] != P0 or kb[1] != P0:
-                err("T5", who, "contains edge outside partition 0")
-            elif ka[0] == kb[0]:
-                err("T2", who, "contains edge inside one layer")
+        a, b, rel = uid(e.source), uid(e.target), relation(e)
+        (la, pa), (lb, pb) = nodes[a][0], nodes[b][0]
+        who = f"{a}-{b}"
+        if pa or pb:
+            err("E", who, "edge to a DYNAMIC node")
+        elif rel == "contains":
+            if la == lb:
+                err("T", who, "contains edge inside one layer")
             else:
-                hi, lo = (a, b) if ka[0] > kb[0] else (b, a)
-                tree_parents[lo].append(hi)
-        elif rel in EDGE_RULES:
-            if not any({ka, kb} == {p, q} and (ka == kb) == (p == q) for p, q in EDGE_RULES[rel]):
-                err("E", who, f"{rel} not allowed between {LAYERS.get(ka, ka)} and {LAYERS.get(kb, kb)}")
-            elif rel == "member_of":
-                z, n = (a, b) if ka == (FARM, OVERLAYS) else (b, a)
-                direct_overlays[n].append(z)
-        else:
+                parents[a if la < lb else b].append(b if la < lb else a)
+        elif rel not in SPATIAL:
             err("E", who, f"unknown relation {rel!r}")
-            continue
-        if rel in WEIGHTED:
-            d = planar_distance(G, a, b)
-            if not e.info.weighted or abs(e.info.weight - d) > 1e-3:
-                err("E", who, f"{rel} weight {e.info.weight:.3f} differs from the distance {d:.3f}")
-        if rel == "adjacent_area" and "gap_m" not in m:
-            err("E", who, "adjacent_area without gap_m")
-        for blocker in m.get("blocked_by", []):
-            if blocker not in nodes:
-                err("E", who, f"blocked_by {blocker} is not a node")
+        elif la != SPATIAL[rel] or lb != SPATIAL[rel]:
+            err("E", who, f"{rel} joins layers {la} and {lb}")
+        elif not e.info.weighted or abs(e.info.weight - planar_distance(G, a, b)) > 1e-3:
+            err("E", who, f"{rel} weight {e.info.weight:.3f} is not the distance {planar_distance(G, a, b):.3f}")
 
-    # tree (T1, T3)
-    shapes = {}
-
-    def geom(u):
-        if u not in shapes:
-            g = meta(nodes[u][1].attributes).get("geometry")
-            shapes[u] = shape(g) if g else None
-        return shapes[u]
-
+    # tree
     for u, (key, node) in nodes.items():
-        if key[1] != P0 or key == (FARM, P0):
+        if key == (OBJECTS, DYNAMIC) or key not in LAYERS:
             continue
-        ps = tree_parents.get(u, [])
+        ps = parents[u]
+        if key == (FARM, 0):
+            if ps:
+                err("T", u, "the farm has a parent")
+            continue
         if len(ps) != 1:
-            err("T1", u, f"{len(ps)} contains parents ({', '.join(ps) or 'none'})")
+            err("T", u, f"{len(ps)} contains parents ({', '.join(ps) or 'none'})")
             continue
-        pg = geom(ps[0])
-        if pg is not None and pg.geom_type == "Polygon":
-            cg = geom(u) or Point(node.attributes.position[:2])
-            if not pg.buffer(tol).covers(cg):
-                err("T3", u, f"not inside its parent {ps[0]}")
-    for u in farms:
-        if tree_parents.get(u):
-            err("T1", u, "the farm has a contains parent")
-
-    # overlays (O4): inherited membership, top-down
-    zinfo = {z: meta(n.attributes) for z, (k, n) in nodes.items() if k == (FARM, OVERLAYS)}
-    kids = defaultdict(list)
-    for child, ps in tree_parents.items():
-        kids[ps[0]].append(child)
-
-    def exclusive_keys(zs):
-        ks = Counter()
-        for z in zs:
-            kind = zinfo[z].get("kind")
-            if kind in EXCLUSIVE:
-                per = EXCLUSIVE[kind]
-                ks[(kind, zinfo[z].get(per)) if per else (kind,)] += 1
-        return [k for k, c in ks.items() if c > 1]
-
-    def walk(u, above):
-        mine = above | set(direct_overlays.get(u, []))
-        for k in exclusive_keys(mine):
-            err("O4", u, f"in more than one exclusive {'/'.join(map(str, k))} overlay ({', '.join(sorted(mine))})")
-        for c in kids.get(u, []):
-            walk(c, mine)
-
-    sys.setrecursionlimit(max(sys.getrecursionlimit(), 10000))
-    for u in farms:
-        walk(u, set())
-    for u, (key, _) in nodes.items():
-        if key == (OBJECTS, NAV):
-            for k in exclusive_keys(set(direct_overlays.get(u, []))):
-                err("O4", u, f"in more than one exclusive {'/'.join(map(str, k))} overlay")
-
-    # service points need access (§5.1)
-    access = Counter()
-    for e in G.edges:
-        if relation(e) == "access":
-            access[uid(e.source)] += 1
-            access[uid(e.target)] += 1
-    for u, (key, _) in nodes.items():
-        if key == (OBJECTS, P0) and u[0] == "s" and not access[u]:
-            err("§5.1", u, "service point without an access edge")
-
-    # waypoints inside a restricted area are linked to it (§4)
-    wps = [u for u, (k, _) in nodes.items() if k == (OBJECTS, NAV)]
-    if wps:
-        tree = shapely.STRtree([Point(nodes[w][1].attributes.position[:2]) for w in wps])
-        for z, m in zinfo.items():
-            if m.get("kind") != "restricted_area" or geom(z) is None:
-                continue
-            for i in tree.query(geom(z).buffer(tol), predicate="covers"):
-                if z not in direct_overlays.get(wps[i], []):
-                    err("§4", wps[i], f"waypoint inside restricted area {z} is not member_of it")
-
-    # navigation connectivity (warning)
-    banned = no_entry_waypoints(G)
-    free = [w for w in wps if w not in banned]
-    if free:
-        root = {w: w for w in free}
-
-        def find(x):
-            while root[x] != x:
-                root[x] = root[root[x]]
-                x = root[x]
-            return x
-
-        for e in G.edges:
-            m = e.info.metadata.get()
-            a, b = uid(e.source), uid(e.target)
-            if m.get("relation") in NAVIGATION and not m.get("blocked") and a in root and b in root:
-                root[find(a)] = find(b)
-        parts = Counter(find(w) for w in free)
-        if len(parts) > 1:
-            out.append(Violation("nav", None, f"navigation graph has {len(parts)} components "
-                                 f"(sizes {sorted(parts.values(), reverse=True)})", "warning"))
+        layer = nodes[ps[0]][0][0]
+        allowed = {PARCELS: {FARM}, ROWS: {PARCELS}}.get(
+            key[0], {ROWS} if kinds[u] in schema.crops else {PARCELS, FARM})
+        if layer not in allowed:
+            err("T", u, f"a {kinds[u]} cannot be inside {ps[0]}")
+        elif kinds[u] in schema.crops and layer == ROWS and kinds[ps[0]] != kinds[u]:
+            err("T", u, f"{kinds[u]} in {kinds[ps[0]]} row {ps[0]}")
+        g = meta(nodes[ps[0]][1].attributes).get("geometry") if layer == PARCELS else None
+        if g:
+            own = meta(node.attributes).get("geometry")
+            own = shape(own) if own else Point(node.attributes.position[:2])
+            if not shape(g).buffer(CONTAIN_TOL_M).covers(own):
+                err("T", u, f"not inside its parcel {ps[0]}")
     return out
 
 
@@ -452,18 +306,34 @@ def summary(G, out=sys.stdout):
     for (layer, partition), name in LAYERS.items():
         lyr = G.get_layer(layer, partition) if partition else G.get_layer(layer)
         out.write(f"  {name:10s} {layer}/{partition}  {lyr.num_nodes():6d} nodes\n")
+    out.write("== objects\n")
+    for kind, c in sorted(Counter(meta(n.attributes).get("kind") for n in G.get_layer(OBJECTS).nodes).items()):
+        out.write(f"  {kind:14s} {c}\n")
     out.write("== edges by relation\n")
-    counts = Counter(relation(e) for e in G.edges)
-    for rel, c in sorted(counts.items(), key=lambda kv: str(kv[0])):
+    for rel, c in sorted(Counter(relation(e) for e in G.edges).items(), key=str):
         out.write(f"  {rel:14s} {c}\n")
-    blocked = sum(1 for e in G.edges if e.info.metadata.get().get("blocked"))
-    if blocked:
-        out.write(f"  ({blocked} blocked navigation edges)\n")
+    out.write("== parcels\n")
+    for p in sorted(G.get_layer(PARCELS).nodes, key=lambda n: n.id.value):
+        m = meta(p.attributes)
+        out.write(f"  {p.id.str()} {p.attributes.name}: {m.get('n_rows', 0)} rows, {m.get('n_plants', 0)} plants "
+                  f"({', '.join(m.get('crops', []))}), {m.get('area_m2', 0):.0f} m²\n")
 
 
 def print_violations(violations, out=sys.stdout):
     for v in violations:
-        out.write(f"{v.level:7s} {v.rule:5s} {v.uid or '-':12s} {v.message}\n")
+        out.write(f"error {v.rule:2s} {v.uid or '-':12s} {v.message}\n")
+
+
+def save_and_verify(G, path, quiet=False):
+    """Save, then check and report on the saved file. Returns the process exit code."""
+    G.save(path, include_mesh=False)
+    G = dsg.DynamicSceneGraph.load(path)
+    violations = verify(G)
+    if not quiet:
+        summary(G)
+    print_violations(violations)
+    print(f"{G.num_nodes()} nodes, {G.num_edges()} edges, {len(violations)} errors -> {path}")
+    return 1 if violations else 0
 
 
 def main(argv=None):
@@ -472,14 +342,13 @@ def main(argv=None):
     ap.add_argument("graph", help="spark_dsg graph file (.json or binary)")
     args = ap.parse_args(argv)
     G = dsg.DynamicSceneGraph.load(args.graph)
-    summary(G)
     if args.cmd == "summary":
+        summary(G)
         return 0
     violations = verify(G)
     print_violations(violations)
-    n_err = sum(v.level == "error" for v in violations)
-    print(f"{G.num_nodes()} nodes, {G.num_edges()} edges, {n_err} errors, {len(violations) - n_err} warnings")
-    return 1 if n_err else 0
+    print(f"{G.num_nodes()} nodes, {G.num_edges()} edges, {len(violations)} errors")
+    return 1 if violations else 0
 
 
 if __name__ == "__main__":

@@ -22,5 +22,5 @@ The `cloud_in` contract: [docs/specs/cloud_in.md](../../../docs/specs/cloud_in.m
 detector's output format: [docs/specs/detections.md](../../../docs/specs/detections.md); its
 parameters and limitations:
 [docs/guides/object_detector.md](../../../docs/guides/object_detector.md). Both nodes are launched
-and configured for a scenario from `ninsar_bringup` (`launch/isaac_voxeland.launch.xml`,
+and configured for a scenario from `ninsar_bringup` (`launch/isaac_voxeland.launch.yaml`,
 `config/isaac/`).

@@ -25,7 +25,7 @@ CORNERS = ("topleft", "topright", "bottomleft")
 
 
 def scan_imagery(root):
-    """Overlays in `root` (docs/guides/farm_editor.md §7): images with a JSON sidecar, and XYZ tile dirs.
+    """Local imagery in `root` (docs/guides/farm_editor.md): images with a JSON sidecar, and XYZ tile dirs.
 
     Image corners are returned as [lat, lon]; `enu` sidecars are converted with their origin.
     Entries that cannot be read are returned with an `error` so the UI can say why.
@@ -124,18 +124,18 @@ def create_app(path, imagery=None, schema=None):
     def post_validate():
         return jsonify(report(body_fc()))
 
-    generators = {"rows": fg.make_rows, "plants": fg.make_plants, "posts": fg.make_posts, "offset": fg.make_offset_rows}
+    generators = {"rows": fg.make_rows, "plants": fg.make_plants, "offset": fg.make_offset_rows}
 
     @app.post("/api/generate/<what>")
     def post_generate(what):
         """rows: {fc, parcel_id, params}; offset: {fc, row_id, params};
-        plants/posts: {fc, target_ids (rows or parcels), params}."""
+        plants: {fc, target_ids (rows or parcels), params}."""
         if what not in generators:
             abort(404)
         body = request.get_json(force=True)
         fc = fg.normalize(body["fc"])
         target = {"rows": body.get("parcel_id"), "offset": body.get("row_id")}.get(
-            what, body.get("target_ids", body.get("row_ids")))
+            what, body.get("target_ids"))
         try:
             return jsonify(generators[what](fc, target, body.get("params", {}), schema))
         except (KeyError, ValueError, TypeError) as e:
@@ -161,7 +161,7 @@ def create_app(path, imagery=None, schema=None):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("file", help="farm GeoJSON to edit (created on first save)")
-    ap.add_argument("--imagery", help="directory with local overlays (docs/guides/farm_editor.md §7)")
+    ap.add_argument("--imagery", help="directory with local imagery (docs/guides/farm_editor.md)")
     ap.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to allow other devices")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-browser", action="store_true")

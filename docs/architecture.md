@@ -1,12 +1,13 @@
 # Architecture
 
-From a farm description to a scene graph that robots keep up to date and that planners query.
+From a farm description to a scene graph of the farm, shown in RViz and open to queries.
 
 ![The big picture](diagrams/png/0_big_picture.png)
 
-1. **Prior knowledge.** A farm manager draws the farm (parcels, rows, plants, roads) in the farm
+1. **Prior knowledge.** A farm manager draws the farm (parcels, rows, plants, buildings) in the farm
    editor over satellite or orthophoto imagery. The editor saves a farm GeoJSON, and
-   `geojson_to_dsg` derives the farm scene graph from it: tree, overlays, navigation.
+   `geojson_to_dsg` builds the farm scene graph from it. For the Isaac scene,
+   `make_isaac_farm_dsg` builds the same kind of graph from the scene's assets.
 2. **Simulation and robots.** Isaac Sim flies a sensor rig (2× ZED X + Ouster OS1) over a
    simulated farm and publishes the same ROS 2 interface a real robot has: RGB, depth,
    camera_info, a label image with its labels JSON, and TF. Recordings go to `data/bags/`.
@@ -14,13 +15,10 @@ From a farm description to a scene graph that robots keep up to date and that pl
    cloud `cloud_in`. The Voxeland server integrates it into a semantic voxel map, and
    `object_detector` turns each frame into 3D objects. In simulation the labels are ground
    truth; on robots they'll come from a segmentation model.
-4. **Farm scene graph.** A spark_dsg graph: farm → areas → rows → objects, plus overlays,
-   waypoints and agents. Updating it from perception (confirm, correct, add, mark missing) is
-   planned.
-5. **Use.** Queries on the graph (`farm_dsg`), map queries (`voxel_query`), RViz, and later
-   planners and LLM queries.
-6. **Validation.** The Isaac scene is fully known, so mapping, the prior and the updates can be
-   checked against ground truth.
+4. **Farm scene graph.** A spark_dsg graph: farm → parcels → rows → objects, plus a separate
+   dynamic layer for people, empty for now. RViz shows it next to the voxel map, `farm_dsg` checks
+   and queries it, and `voxel_query` queries the map. Updating the graph from perception is future
+   work.
 
 ## Where each part lives
 
@@ -35,7 +33,7 @@ From a farm description to a scene graph that robots keep up to date and that pl
 | Isaac Sim scenes and tools | `sim/isaac` (assets through `sim/isaac/assets` → `data/assets`) |
 | bags, assets, farms, scene graphs, maps | `data/` |
 
-![Repositories at a glance](diagrams/png/9_repositories_simple.png)
+![Repositories at a glance](diagrams/png/8_repositories_simple.png)
 
 ## Isaac Sim and ROS
 
@@ -72,6 +70,5 @@ Every page of [diagrams/ninsar_overview.drawio](diagrams/ninsar_overview.drawio)
 | [4 Perception front end](diagrams/png/4_perception_front_end.png) | depth + labels → `cloud_in` → map and objects |
 | [5 DSG update (planned)](diagrams/png/5_dsg_update_planned.png) | keeping the graph up to date from perception |
 | [6 Query & metadata](diagrams/png/6_query_metadata.png) | querying the graph and attaching metadata |
-| [7 Validation](diagrams/png/7_validation.png) | checks against Isaac ground truth |
-| [8 Repositories](diagrams/png/8_repositories.png) | this repo's layout in detail |
-| [9 Repositories (simple)](diagrams/png/9_repositories_simple.png) | the same at a glance |
+| [7 Repositories](diagrams/png/7_repositories.png) | this repo's layout in detail |
+| [8 Repositories (simple)](diagrams/png/8_repositories_simple.png) | the same at a glance |

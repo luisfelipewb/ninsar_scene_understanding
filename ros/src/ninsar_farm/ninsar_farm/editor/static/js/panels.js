@@ -2,7 +2,7 @@
 // issue list from the last validation.
 import { h } from './dom.js';
 import { frameOf, headingDeg } from './geo.js';
-import { setPick, zoomTo } from './map.js';
+import { zoomTo } from './map.js';
 import {
   byId, COMMON_KEYS, emit, labelOf, newId, on, removeFeatures, select, state, typeOf, updateFeature, updateFeatures,
 } from './state.js';
@@ -32,7 +32,6 @@ function shared(features, key) {
 function parseValue(attr, raw) {
   if (raw === '') return '';
   if (attr.type === 'float') return Number.isFinite(Number(raw)) ? Number(raw) : raw;
-  if (attr.type === 'int') return Number.isInteger(Number(raw)) ? Number(raw) : raw;
   return raw;
 }
 
@@ -46,50 +45,23 @@ function attrInput(features, attr) {
   const value = shared(features, attr.name);
   const shown = value === MIXED ? '' : (value ?? '');
   const onchange = (e) => setProp(features, attr.name, parseValue(attr, e.target.value.trim()));
-  if (attr.type === 'enum') {
-    return h('select', { onchange },
-      h('option', { value: '' }, value === MIXED ? MIXED : ''),
-      attr.values.map((v) => h('option', { value: v, selected: v === shown }, v)));
-  }
-  if (attr.type === 'uid_ref') {
-    const candidates = state.fc.features.filter((f) => !attr.ref_kind || attr.ref_kind.includes(f.properties?.kind));
-    const sel = h('select', { onchange },
-      h('option', { value: '' }, value === MIXED ? MIXED : ''),
-      candidates.map((f) => h('option', { value: f.id, selected: f.id === shown }, labelOf(f))));
-    if (shown && !candidates.some((f) => f.id === shown)) sel.append(h('option', { value: shown, selected: true }, `${shown} (missing)`));
-    const pick = h('button', {
-      type: 'button', class: 'small', title: 'Pick on map',
-      onclick: () => setPick((id) => {
-        const kind = byId(id)?.properties?.kind;
-        if (attr.ref_kind && !attr.ref_kind.includes(kind)) {
-          emit('status', { msg: `${id} is a ${kind}, not a ${attr.ref_kind.join(' / ')}`, level: 'warn' });
-          return;
-        }
-        setProp(features, attr.name, id);
-        renderProps();
-      }, `Click the ${(attr.ref_kind || ['feature']).join(' / ')} to link (Esc to cancel)`),
-    }, 'Pick');
-    return h('span', { class: 'ref' }, sel, pick);
-  }
-  const numeric = attr.type === 'float' || attr.type === 'int';
+  const numeric = attr.type === 'float';
   return h('input', {
     type: numeric ? 'number' : 'text', step: numeric ? 'any' : null, min: attr.unit === 'm' ? '0' : null,
-    value: shown, placeholder: value === MIXED ? MIXED : (attr.default ?? ''), onchange,
+    value: shown, placeholder: value === MIXED ? MIXED : '', onchange,
   });
 }
 
 function derivedBlock(f, t) {
   const d = state.derived[f.id];
-  if (!d) return h('p', { class: 'muted' }, 'Validate to see derived values (parent, counts, overlays).');
-  const keys = ['parent', 'overlays', ...(t?.derived || [])];
+  if (!d) return h('p', { class: 'muted' }, 'Validate to see derived values (parent, counts).');
+  const keys = ['parent', ...(t?.derived || [])];
   const rows = keys.filter((k) => d[k] != null && !(Array.isArray(d[k]) && !d[k].length)).map((k) => {
     const v = d[k];
-    const ids = k === 'parent' ? [v] : (k === 'overlays' || k === 'members') ? v : null;
-    const value = ids
-      ? ids.slice(0, 30).map((id) => h('a', { href: '#', onclick: (e) => { e.preventDefault(); select([id]); zoomTo([id]); } }, id))
-        .flatMap((a, i) => (i ? [', ', a] : [a])).concat(ids.length > 30 ? [` … ${ids.length - 30} more`] : [])
-      : [fmt(v)];
-    return h('div', { class: 'derived-row' }, h('span', { class: 'key' }, k), h('span', {}, ...value));
+    const value = k === 'parent'
+      ? h('a', { href: '#', onclick: (e) => { e.preventDefault(); select([v]); zoomTo([v]); } }, v)
+      : fmt(v);
+    return h('div', { class: 'derived-row' }, h('span', { class: 'key' }, k), h('span', {}, value));
   });
   return h('div', { class: `derived${state.derivedStale ? ' stale' : ''}` },
     h('h4', {}, 'Derived', state.derivedStale ? h('span', { class: 'muted' }, ' (out of date, validate again)') : null),
@@ -190,7 +162,6 @@ function classifyBlock(f) {
         const [i, kind] = e.target.value.split('|');
         const t = state.schema.types[Number(i)];
         const props = { ...f.properties, layer: t.layer, kind };
-        if (t.category) props.category = t.category; else delete props.category;
         updateFeatures([[f.id, { properties: props, id: newId(t.prefix) }]]);
       },
     }, h('option', { value: '' }, 'Classify as…'), options));

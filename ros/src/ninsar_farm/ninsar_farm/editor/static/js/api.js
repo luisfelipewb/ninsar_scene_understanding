@@ -1,4 +1,4 @@
-// Fetch wrappers for the server API (docs/guides/farm_editor.md §6).
+// Fetch wrappers for the server API (docs/guides/farm_editor.md, "Server API").
 
 async function call(method, url, body) {
   const r = await fetch(url, {

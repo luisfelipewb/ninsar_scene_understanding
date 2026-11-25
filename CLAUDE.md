@@ -47,8 +47,6 @@ to it: code finds it relative to the repo (`ninsar_farm.paths.data_dir()`, the l
 
 - `docs/specs/` are the contracts between components. Changing one side of an interface means
   updating its spec in the same commit.
-- `ninsar_bringup/launch/isaac_voxeland.launch.xml` and `.yaml` are the same launch in two
-  formats: change both.
 - After editing `docs/diagrams/ninsar_overview.drawio`, re-export the changed pages to
   `docs/diagrams/png/`.
 - Doc examples run from `ros/` and use the `data/` layout (`../data/bags/robot/raw/<session>`).

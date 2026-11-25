@@ -29,7 +29,7 @@ launch:
       default: "$(var data_dir)/dsg/isaac_farm_dsg.json"
   - arg:
       name: scene_graph_viz_config
-      default: "$(find-pkg-share ninsar_bringup)/config/isaac_farm_viz.yaml"
+      default: "$(find-pkg-share ninsar_bringup)/config/farm_viz.yaml"
   # box/class queries on the map: /voxel_query/query (docs/guides/voxeland.md, "Querying the map")
   - arg:
       name: voxel_query

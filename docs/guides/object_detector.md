@@ -25,7 +25,7 @@ carried in `cloud_in.pose`.
 
 ## Running
 
-`isaac_voxeland.launch.{xml,yaml}` starts it by default (`detector:=false` to skip it), with
+`isaac_voxeland.launch.yaml` starts it by default (`detector:=false` to skip it), with
 `ninsar_bringup`'s `config/isaac/object_detector.yaml`. RViz shows the boxes as "Detections". "Clusters" is
 disabled by default; enable it to see the clustered points coloured by cluster.
 

@@ -32,10 +32,10 @@ node is not used. The adapter produces the server's input directly, following
 Two terminals, **in this order**, both from the repo root.
 
 ```bash
-# 1 — depth_image_proc + semantic_cloud_adapter + Voxeland server + scene graph markers + rviz2
+# 1 — depth_image_proc + semantic_cloud_adapter + Voxeland server + object_detector + voxel_query + scene graph markers + rviz2
 source ros/install/setup.bash
 mkdir -p data/maps && cd data/maps   # save_map writes the PLY into the launch's working directory
-ros2 launch ninsar_bringup isaac_voxeland.launch.xml
+ros2 launch ninsar_bringup isaac_voxeland.launch.yaml
 
 # 2 — the bag, started last
 source ros/install/setup.bash
@@ -51,11 +51,11 @@ ros2 bag play data/bags/isaac/short_tour/
 | `show_scene_graph` | `true` | static scene graph on `/hydra_dsg_visualizer/graph`, frame `world`, shown in rviz as "Scene Graph" |
 | `data_dir` | the repo's `data/` | found from the installed `ninsar_bringup` share directory |
 | `scene_graph` | `data/dsg/isaac_farm_dsg.json` | from `ros2 run ninsar_farm make_isaac_farm_dsg` |
-| `scene_graph_viz_config` | `ninsar_bringup` `config/isaac_farm_viz.yaml` | hides the FARM root layer |
+| `scene_graph_viz_config` | `ninsar_bringup` `config/farm_viz.yaml` | hides the FARM root layer |
+| `voxel_query` | `true` | box/class queries on the map (below) |
 | `detector` | `true` | per-frame objects from `cloud_in` (`object_detector`), shown in rviz as "Detections" |
 
-A missing scene graph file stops only the visualizer node, not the mapping. The `.yaml` launch
-file mirrors the `.xml` one and also starts `voxel_query`.
+A missing scene graph file stops only the visualizer node, not the mapping.
 
 ## Save and look at the map
 
@@ -75,7 +75,7 @@ ros2 service call /voxeland/get_class_distributions \
   voxeland_msgs/srv/GetClassDistributions "{query_points: [{x: -25.9, y: -117.5, z: 5.26}]}"
 ```
 
-For a box and/or classes, use `voxel_query` (started by the `.yaml` launch file). It returns
+For a box and/or classes, use `voxel_query` (started by the launch file). It returns
 every matching voxel with its full class distribution on `/voxel_query/result`, and RViz shows it
 as "Query Result". See [voxeland.md §5.6](voxeland.md#56-querying-the-map-voxel_query).
 

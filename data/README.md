@@ -28,12 +28,12 @@ data/
 
 | folder | written by | read by |
 |---|---|---|
-| `bags/isaac/` | `ros2 bag record` while Isaac Sim plays a scene ([how](../docs/guides/isaac_sim.md#record-a-bag-for-the-ros-side)) | `ros2 launch ninsar_bringup isaac_voxeland.launch.xml` + `ros2 bag play` |
+| `bags/isaac/` | `ros2 bag record` while Isaac Sim plays a scene ([how](../docs/guides/isaac_sim.md#record-a-bag-for-the-ros-side)) | `ros2 launch ninsar_bringup isaac_voxeland.launch.yaml` + `ros2 bag play` |
 | `bags/robot/raw/` | the robots | `bagfix run` (ninsar_bag_fix) |
 | `bags/robot/fixed/` | `bagfix run` (`output.root` in its configs) | the launch files, `ninsar_lidar_calib`, `bag_to_waypoints` |
 | `assets/` (a link) | downloaded, or authored in Isaac Sim | `sim/isaac` through `sim/isaac/assets` (scenes, rigs, heightmaps, asset scan) |
 | `farms/` | `ros2 run ninsar_farm farm_editor` | `geojson_to_dsg` |
-| `dsg/` | `geojson_to_dsg`, `make_farm_dsg`, `make_isaac_farm_dsg` | `hydra_visualizer` (the launch files' `scene_graph` arg), `farm_dsg verify` |
+| `dsg/` | `geojson_to_dsg`, `make_isaac_farm_dsg` | `hydra_visualizer` (the launch files' `scene_graph` arg), `farm_dsg verify` |
 | `maps/` | Voxeland's `save_map` service, which writes into the launch's working directory: start the launch from `data/maps/` | `pcl_viewer` (apt `pcl-tools`), offline analysis |
 
 ## Getting the data
