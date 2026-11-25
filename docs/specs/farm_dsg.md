@@ -5,8 +5,8 @@ Draft v0.1 (`spec_version` "0.1"), 2026-10-07. Structure of the farm scene graph
 and by `ninsar_farm/make_farm_dsg.py` and `ninsar_farm/make_isaac_farm_dsg.py` (see Appendix B).
 `ninsar_farm/farm_dsg.py` holds the layers, the query helpers (§8) and a checker for the rules
 of this spec (`farm_dsg.py verify GRAPH.json`). The input file format is
-[FARM_GEOJSON_SPEC.md](FARM_GEOJSON_SPEC.md); the tool that writes it is
-[FARM_EDITOR.md](../guides/FARM_EDITOR.md).
+[farm_geojson.md](farm_geojson.md); the tool that writes it is
+[farm_editor.md](../guides/farm_editor.md).
 
 ## 1. Scope
 

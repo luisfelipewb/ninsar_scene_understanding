@@ -17,7 +17,7 @@ TF  ── world → output_frame ───────────────�
 Both `semantic_cloud_adapter` and `object_detector` are in `ninsar_perception`; the launch file
 and the Isaac-specific parameters are in `ninsar_bringup`. Upstream's `voxeland_robot_perception`
 node is not used. The adapter produces the server's input directly, following
-[CLOUD_IN_SPEC.md](../specs/CLOUD_IN_SPEC.md).
+[cloud_in.md](../specs/cloud_in.md).
 
 ## Prerequisites
 
@@ -77,7 +77,7 @@ ros2 service call /voxeland/get_class_distributions \
 
 For a box and/or classes, use `voxel_query` (started by the `.yaml` launch file). It returns
 every matching voxel with its full class distribution on `/voxel_query/result`, and RViz shows it
-as "Query Result". See [VOXELAND_GUIDE.md §5.6](VOXELAND_GUIDE.md#56-querying-the-map-voxel_query).
+as "Query Result". See [voxeland.md §5.6](voxeland.md#56-querying-the-map-voxel_query).
 
 ```bash
 ros2 param set /voxel_query query.classes "['grapevine']"
@@ -92,7 +92,7 @@ publishes the objects in the camera frame. `/object_detector/detections`
 (`vision_msgs/Detection3DArray`) is the landmark list: class, score, centroid with covariance,
 and a gravity-aligned yaw box. RViz shows `/object_detector/markers` as "Detections". Parameters
 are in `ninsar_bringup` `config/isaac/object_detector.yaml`. See
-[OBJECT_DETECTOR.md](../specs/OBJECT_DETECTOR.md).
+[object_detector.md](object_detector.md).
 
 ```bash
 ros2 topic echo --once /object_detector/detections

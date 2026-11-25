@@ -3,7 +3,7 @@
 //
 // Pure functions on message structs and PCL clouds, no ROS graph (covered by
 // test/test_clustering.cpp). The node is src/object_detector_node.cpp; the input contract is
-// docs/specs/CLOUD_IN_SPEC.md and the output format docs/specs/OBJECT_DETECTOR.md.
+// docs/specs/cloud_in.md and the output format docs/specs/detections.md.
 #pragma once
 
 #include <cstdint>

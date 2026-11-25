@@ -53,11 +53,11 @@ three places, and a change on one side has to keep these working:
 
 The specs are the contracts between these parts:
 
-- [CLOUD_IN_SPEC.md](specs/CLOUD_IN_SPEC.md): the semantic cloud from the adapter to the
+- [cloud_in.md](specs/cloud_in.md): the semantic cloud from the adapter to the
   Voxeland server and the detector.
-- [OBJECT_DETECTOR.md](specs/OBJECT_DETECTOR.md): the detector's output.
-- [FARM_GEOJSON_SPEC.md](specs/FARM_GEOJSON_SPEC.md): the farm description the editor writes.
-- [FARM_DSG_SPEC.md](specs/FARM_DSG_SPEC.md): the farm scene graph.
+- [detections.md](specs/detections.md): the detector's output.
+- [farm_geojson.md](specs/farm_geojson.md): the farm description the editor writes.
+- [farm_dsg.md](specs/farm_dsg.md): the farm scene graph.
 
 ## Diagram pages
 

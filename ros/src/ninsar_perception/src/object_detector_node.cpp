@@ -8,8 +8,8 @@
 //
 // Everything is published in the cloud's frame and stamp (a measurement, not a world estimate).
 // Boxes are levelled with the sensor orientation carried in cloud_in's pose, so no TF is needed.
-// Input contract: docs/specs/CLOUD_IN_SPEC.md. Output format and parameters:
-// docs/specs/OBJECT_DETECTOR.md.
+// Input contract: docs/specs/cloud_in.md. Output format: docs/specs/detections.md.
+// Parameters: docs/guides/object_detector.md.
 
 #include <algorithm>
 #include <chrono>

@@ -2,7 +2,7 @@
 
 Draft v0, 2026-10-07. This is the file format for the prior description of a farm.
 `ninsar_farm`'s editor writes it, and the GeoJSON importer reads it to build the graph
-described in [FARM_DSG_SPEC.md](FARM_DSG_SPEC.md).
+described in [farm_dsg.md](farm_dsg.md).
 
 ## 1. Scope
 

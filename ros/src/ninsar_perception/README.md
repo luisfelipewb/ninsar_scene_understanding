@@ -18,8 +18,9 @@ The NINSAR perception front end, from camera images to per-frame 3D objects.
 | `include/ninsar_perception/clustering.hpp`, `src/clustering.cpp` | pure code: instance table decoding, class split, clustering, boxes, frames |
 | `test/` | gtests and pytest (`colcon test --packages-select ninsar_perception`) |
 
-The `cloud_in` contract: [docs/specs/CLOUD_IN_SPEC.md](../../../docs/specs/CLOUD_IN_SPEC.md). The
-detector's output format, parameters and limitations:
-[docs/specs/OBJECT_DETECTOR.md](../../../docs/specs/OBJECT_DETECTOR.md). Both nodes are launched
+The `cloud_in` contract: [docs/specs/cloud_in.md](../../../docs/specs/cloud_in.md). The
+detector's output format: [docs/specs/detections.md](../../../docs/specs/detections.md); its
+parameters and limitations:
+[docs/guides/object_detector.md](../../../docs/guides/object_detector.md). Both nodes are launched
 and configured for a scenario from `ninsar_bringup` (`launch/isaac_voxeland.launch.xml`,
 `config/isaac/`).

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Farm GeoJSON profile (docs/specs/FARM_GEOJSON_SPEC.md): load/save, ids, the local ENU frame,
+"""Farm GeoJSON profile (docs/specs/farm_geojson.md): load/save, ids, the local ENU frame,
 derived structure (§6), validation (§5) and the row/plant/post generators.
 
 Shared by the farm editor (ninsar_farm/editor/serve.py) and the DSG importer. All geometry
@@ -712,7 +712,7 @@ def validate(fc, schema=None, thresholds=None):
     return check(fc, schema, thresholds)[0]
 
 
-# --- generators (§5 of FARM_EDITOR.md) --------------------------------------------------
+# --- generators (§5 of farm_editor.md) --------------------------------------------------
 
 def edge_heading(polygon, edge=None):
     """Heading of exterior edge `edge` (index), or of the longest edge."""
@@ -976,7 +976,7 @@ def print_tree(idx, full=False, out=sys.stdout):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    v = sub.add_parser("validate", help="check the rules of FARM_GEOJSON_SPEC.md §5")
+    v = sub.add_parser("validate", help="check the rules of farm_geojson.md §5")
     v.add_argument("file")
     v.add_argument("--json", action="store_true", help="print issues as JSON")
     t = sub.add_parser("tree", help="print the derived hierarchy")

@@ -36,7 +36,7 @@ Our pipeline has three nodes. Only the last one is Voxeland:
 ```
 
 The only link to the server is the `segmentation_msgs/SemanticPointCloud` message on
-`/cloud_in`. Its exact contract is in [CLOUD_IN_SPEC.md](../specs/CLOUD_IN_SPEC.md). Upstream ships
+`/cloud_in`. Its exact contract is in [cloud_in.md](../specs/cloud_in.md). Upstream ships
 its own frontend for that message (`voxeland_robot_perception`, §2.4). We don't run it:
 it is built around a Detectron2 instance-segmentation service and the COCO classes.
 
@@ -181,7 +181,7 @@ File: [semantic_cloud_adapter.py](../../ros/src/ninsar_perception/ninsar_percept
 
 ### 4.3 What reaches the server
 
-See [CLOUD_IN_SPEC.md](../specs/CLOUD_IN_SPEC.md) for every field: how the server uses it, the
+See [cloud_in.md](../specs/cloud_in.md) for every field: how the server uses it, the
 constraints that fail silently, and how model uncertainty can be carried. Two things matter
 most. The **`rgb` and `instance_id` fields decide the server mode** (§5.2), and the server
 only reads them, and `categories`, from the **first** message it receives.
@@ -556,7 +556,7 @@ go through it. It holds:
 | Map new Isaac label ids | Nothing, as long as the `semantic_labels` JSON names them. `label_names` is only the fallback table. |
 | Use another camera or dataset | The `camera` launch arg, the remaps of `point_cloud_xyzrgb_node`, and the adapter topics. Any organized XYZRGB cloud + label image works. |
 | Change the frame points are sent in | The `output_frame` launch arg. |
-| Feed model output with confidence | `confidence_topic` / `confidence_bins` (see [CLOUD_IN_SPEC.md](../specs/CLOUD_IN_SPEC.md)). |
+| Feed model output with confidence | `confidence_topic` / `confidence_bins` (see [cloud_in.md](../specs/cloud_in.md)). |
 | Tune the occupancy model | The `sensor_model.*` params in `ninsar_mapping` `config/voxeland_server.yaml`. Note that `onParameter` is a no-op, so changes need a restart. |
 | Change how evidence is weighted | `Semantics::UpdateProbabilities` (per point) and the scores in the adapter's instance tables (1.0 / 0.05). |
 | Change the export format | The `toPLY` / `getHeaderPLY` functions of the cell type, and `VoxelandServer::mapToPLY`. |

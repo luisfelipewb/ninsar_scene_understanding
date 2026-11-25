@@ -13,6 +13,6 @@ its map.
 | `test/` | pytest (`colcon test --packages-select ninsar_mapping`) |
 
 How to run it on the Isaac Sim bag: [docs/guides/run_isaac_bag.md](../../../docs/guides/run_isaac_bag.md).
-Voxeland in depth: [docs/guides/VOXELAND_GUIDE.md](../../../docs/guides/VOXELAND_GUIDE.md). The
+Voxeland in depth: [docs/guides/voxeland.md](../../../docs/guides/voxeland.md). The
 Voxeland server needs one upstream patch, applied by `ros/patches/apply.sh`
 ([why](../../patches/README.md)).

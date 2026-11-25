@@ -1,8 +1,8 @@
 # Farm editor
 
 Draft v0, 2026-10-07. This is the specification and implementation plan for a local web
-tool that writes the farm GeoJSON ([FARM_GEOJSON_SPEC.md](../specs/FARM_GEOJSON_SPEC.md)). The DSG
-importer reads that file ([FARM_DSG_SPEC.md](../specs/FARM_DSG_SPEC.md)).
+tool that writes the farm GeoJSON ([farm_geojson.md](../specs/farm_geojson.md)). The DSG
+importer reads that file ([farm_dsg.md](../specs/farm_dsg.md)).
 
 ## 1. Purpose
 
