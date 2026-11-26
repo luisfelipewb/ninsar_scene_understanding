@@ -8,15 +8,18 @@ straight from the bag's `semantic_segmentation` topic.
 bag ── rgb, depth, camera_info ──► depth_image_proc/point_cloud_xyzrgb_node ── points (organized)
 bag ── semantic_segmentation, semantic_labels ──┐                                │
 TF  ── world → output_frame ────────────────────┴──► semantic_cloud_adapter ◄────┘
-                                                        │ cloud_in (SemanticPointCloud)
+                                                        │ semantic_cloud (SemanticPointCloud, all classes)
                                                         ├──────────► object_detector
                                                         ▼              per-frame objects: detections, markers
+                                                  dynamic_filter
+                                                        │ cloud_in (without people)
+                                                        ▼
                                                   voxeland_server
 ```
 
-Both `semantic_cloud_adapter` and `object_detector` are in `ninsar_perception`; the launch file
+`semantic_cloud_adapter`, `object_detector` and `dynamic_filter` are in `ninsar_perception`; the launch file
 and the Isaac-specific parameters are in `ninsar_bringup`. Upstream's `voxeland_robot_perception`
-node is not used. The adapter produces the server's input directly, following
+node is not used. The adapter and the filter produce the server's input, following
 [cloud_in.md](../specs/cloud_in.md).
 
 ## Prerequisites
@@ -32,7 +35,7 @@ node is not used. The adapter produces the server's input directly, following
 Two terminals, **in this order**, both from the repo root.
 
 ```bash
-# 1 — depth_image_proc + semantic_cloud_adapter + Voxeland server + object_detector + voxel_query + scene graph markers + rviz2
+# 1 — depth_image_proc + semantic_cloud_adapter + dynamic_filter + Voxeland server + object_detector + voxel_query + scene graph markers + rviz2
 source ros/install/setup.bash
 mkdir -p data/maps && cd data/maps   # save_map writes the PLY into the launch's working directory
 ros2 launch ninsar_bringup isaac_voxeland.launch.yaml
@@ -53,7 +56,7 @@ ros2 bag play data/bags/isaac/short_tour/
 | `scene_graph` | `data/dsg/isaac_farm_dsg.json` | from `ros2 run ninsar_farm make_isaac_farm_dsg` |
 | `scene_graph_viz_config` | `ninsar_bringup` `config/farm_viz.yaml` | hides the FARM root layer |
 | `voxel_query` | `true` | box/class queries on the map (below) |
-| `detector` | `true` | per-frame objects from `cloud_in` (`object_detector`), shown in rviz as "Detections" |
+| `detector` | `true` | per-frame objects from `semantic_cloud` (`object_detector`), shown in rviz as "Detections" |
 
 A missing scene graph file stops only the visualizer node, not the mapping.
 
@@ -87,9 +90,9 @@ ros2 service call /voxel_query/query std_srvs/srv/Trigger
 
 ## Per-frame objects
 
-`object_detector` (C++/PCL) clusters each `cloud_in` frame per class, skipping ground, and
+`object_detector` (C++/PCL) clusters each `semantic_cloud` frame per class, skipping ground, and
 publishes the objects in the camera frame. `/object_detector/detections`
-(`vision_msgs/Detection3DArray`) is the landmark list: class, score, centroid with covariance,
+(`vision_msgs/Detection3DArray`) is the detection list, people included: class, score, centroid with covariance,
 and a gravity-aligned yaw box. RViz shows `/object_detector/markers` as "Detections". Parameters
 are in `ninsar_bringup` `config/isaac/object_detector.yaml`. See
 [object_detector.md](object_detector.md).
@@ -113,6 +116,8 @@ ros2 topic echo --once /object_detector/detections
   JSON of the same stamp. Ids are stable within a bag but differ between bags: `tour` has
   2 obstacle, 3 ground, …, 9 cabbage; `short_tour` has 2 obstacle, 3 cabbage, 4 fence, 5 ground,
   6–10 and 16 the landmarks, 15 person. The `label_names` fallback is the `short_tour` table.
+- **People are detected but not mapped.** `dynamic_filter` drops the points of its `dynamic_classes`
+  (`person`) on the way to Voxeland, and its log counts them. RViz shows their boxes as "Detections".
 - **A class not in `categories` becomes `unknown`.** Its voxels then show the camera's last
   RGB instead of a class colour, so a new class in the scene needs adding to `categories`.
 - **Ray origin.** The server casts rays from the `output_frame` origin. `zed_x_front` is
@@ -125,12 +130,13 @@ ros2 topic echo --once /object_detector/detections
 
 ## Key parameters
 
-`ninsar_bringup` `config/isaac/semantic_cloud_adapter.yaml` (adapter) and `ninsar_mapping`
-`config/voxeland_server.yaml` (server):
+`ninsar_bringup` `config/isaac/semantic_cloud_adapter.yaml` (adapter) and `dynamic_filter.yaml`, and
+`ninsar_mapping` `config/voxeland_server.yaml` (server):
 
 | Parameter | Current | Notes |
 |---|---|---|
 | `categories` | ground, tree, grapevine, lemon, cabbage, fence, building, obstacle, person, landmark_d4, _d6, _d8, _d10, _d12, _d20 | `unknown` is appended last; the order defines the class indices and colours |
+| `dynamic_classes` | person | `dynamic_filter`: in `categories`, but never mapped; the same list as `dynamic` in `ninsar_farm`'s `farm_schema.yaml`. `[""]` = none |
 | `min_range` / `max_range` | 0.1 / 10 m | adapter; far points are kept for carving unless `drop_far_points` |
 | `pixel_stride` | 1 | subsample the image grid to speed things up |
 | `confidence_topic` | `""` | per-pixel confidence (32FC1) for model output; see the spec |

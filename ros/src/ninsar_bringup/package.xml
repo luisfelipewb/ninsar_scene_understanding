@@ -17,6 +17,12 @@
   <exec_depend>hydra_visualizer</exec_depend>
   <exec_depend>rviz2</exec_depend>
 
+  <!-- the test checks the configs against the farm catalog -->
+  <test_depend>ament_cmake_pytest</test_depend>
+  <test_depend>python3-pytest</test_depend>
+  <test_depend>python3-yaml</test_depend>
+  <test_depend>ninsar_farm</test_depend>
+
   <export>
     <build_type>ament_cmake</build_type>
   </export>

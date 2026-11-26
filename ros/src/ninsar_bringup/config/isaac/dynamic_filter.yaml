@@ -1,0 +1,9 @@
+# dynamic_filter: semantic_cloud without the classes that move -> cloud_in, the Voxeland server's input.
+# Contract: docs/specs/cloud_in.md
+dynamic_filter:
+  ros__parameters:
+    input_topic: semantic_cloud
+    output_topic: cloud_in
+    # Classes that move: never mapped. [""] = none. Each has to be in the adapter's categories.
+    # Same list as `dynamic` in ninsar_farm's config/farm_schema.yaml (checked by a test).
+    dynamic_classes: [person]

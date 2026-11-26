@@ -2,7 +2,8 @@
 # GeoJSON (docs/specs/farm_geojson.md §4). Single source for the farm editor UI, the validator
 # and both scene graph builders.
 #
-# crops, dynamic: plant classes, and classes that move on their own (never in a farm file)
+# crops, dynamic: plant classes, and classes that move on their own (never in a farm file, and kept
+#   out of the voxel map: same list as dynamic_classes in ninsar_bringup's config/isaac/dynamic_filter.yaml)
 # types[]: one entry per button-sized type; `kinds` lists its classes, or `crops` for all crops
 #   geometry:       allowed GeoJSON geometry types
 #   default_size_m: box [x, y, z] of an object without its own extent; z is always this one

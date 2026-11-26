@@ -45,9 +45,9 @@ Prefixes are capitals for the structure of the farm and lowercase for things.
 | `landmark_d4`, `landmark_d6`, `landmark_d8`, `landmark_d10`, `landmark_d12`, `landmark_d20` | `l` | parcel or farm |
 | `person` (DYNAMIC) | `h` | none |
 
-The names are the ones perception uses (`cloud_in.categories`, the detections' `class_id`). **Match
-classes by name**: `semantic_label` ids come from the graph's own labelspace (OBJECTS, ROWS and
-DYNAMIC each have one) and mean nothing outside that graph.
+The names are the ones perception uses (`semantic_cloud.categories`, the detections' `class_id`).
+**Match classes by name**: `semantic_label` ids come from the graph's own labelspace (OBJECTS, ROWS
+and DYNAMIC each have one) and mean nothing outside that graph.
 
 ## 4. Static and dynamic
 
@@ -56,8 +56,9 @@ so a consumer of the map can leave them out by layer. DYNAMIC nodes have no pare
 and hold the latest observed pose. They don't come from a prior: both builders create the layer
 empty.
 
-Not done yet: nothing fills DYNAMIC, and `semantic_cloud_adapter` still maps people into the
-Voxeland map.
+The same classes are kept out of the Voxeland map: `dynamic_filter` drops their points
+([cloud_in.md](cloud_in.md#dynamic-classes)). The list is `dynamic` in the catalog. `object_detector`
+does detect them ([detections.md](detections.md)), but nothing fills DYNAMIC yet.
 
 ## 5. Edges
 
@@ -106,6 +107,6 @@ Version 0.1 designed these, and partly built them. Its specs and code are in git
 - Overlays, for groups that cut across parcels: irrigation sectors, management zones, no-entry
   areas. They give a node several spark_dsg parents, so `get_parent()` stops working.
 - Navigation: waypoints, lanes, headlands, roads, routing around obstacles.
-- Other robots and vehicles in DYNAMIC, and the perception that fills the layer.
+- Other robots and vehicles in DYNAMIC, and tracking the detected people to fill the layer.
 - Updating the graph from perception: node status (expected, confirmed, missing), confidence,
   corrected boxes.

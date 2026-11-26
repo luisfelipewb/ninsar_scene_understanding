@@ -1,6 +1,6 @@
 <mxfile host="65bd71144e">
     <diagram id="p0" name="0 Big picture">
-        <mxGraphModel dx="1696" dy="933" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1280" pageHeight="670" math="0" shadow="0">
+        <mxGraphModel dx="1696" dy="890" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1280" pageHeight="670" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -86,10 +86,10 @@
                         <mxGeometry height="75" width="250" x="20" y="211" as="geometry"/>
                     </mxCell>
                 </UserObject>
-                <mxCell id="p0_c20" parent="p0_lane_perc" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#f5f5f5;strokeColor=#666666;" value="&lt;b&gt;Voxeland server&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;semantic voxel map (10 cm)&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;occupancy + class distribution per voxel&lt;/font&gt;" vertex="1">
+                <mxCell id="p0_c20" parent="p0_lane_perc" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#f5f5f5;strokeColor=#666666;" value="&lt;b&gt;Voxeland server&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;static semantic voxel map (10 cm)&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;occupancy + class distribution per voxel&lt;/font&gt;" vertex="1">
                     <mxGeometry height="75" width="250" x="20" y="340" as="geometry"/>
                 </mxCell>
-                <mxCell id="p0_det" parent="p0_lane_perc" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;object_detector → p.4&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;per-frame 3D objects&lt;/font&gt;" vertex="1">
+                <mxCell id="p0_det" parent="p0_lane_perc" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;object_detector → p.4&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;per-frame 3D objects, people too&lt;/font&gt;" vertex="1">
                     <mxGeometry height="44" width="250" x="20" y="452" as="geometry"/>
                 </mxCell>
                 <mxCell id="p0_lane_dsg" parent="1" style="swimlane;rounded=1;arcSize=3;startSize=28;fontSize=14;fontStyle=1;html=1;whiteSpace=wrap;fillColor=#eeeeee;strokeColor=#bbbbbb;swimlaneFillColor=#fbfbfb;collapsible=0;container=1;" value="④ Farm scene graph" vertex="1">
@@ -153,7 +153,7 @@
                 <mxCell id="p0_c36" edge="1" parent="1" source="p0_c18" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;dashed=1;" target="p0_c19" value="labels">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="p0_c37" edge="1" parent="1" source="p0_c19" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;" target="p0_c20" value="/cloud_in">
+                <mxCell id="p0_c37" edge="1" parent="1" source="p0_c19" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;" target="p0_c20" value="dynamic_filter → /cloud_in">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="p0_edet" edge="1" parent="1" source="p0_c19" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;" target="p0_det" value="">
@@ -174,7 +174,7 @@
         </mxGraphModel>
     </diagram>
     <diagram id="p1" name="1 Farm editor">
-        <mxGraphModel dx="1995" dy="1098" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="450" math="0" shadow="0">
+        <mxGraphModel dx="1600" dy="840" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="450" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -296,7 +296,6 @@
                 </mxCell>
                 <mxCell id="O1Pr3wVxmBgwF4cGCft6-2" edge="1" parent="1" source="p1_c10" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;exitX=1;exitY=0.333;exitPerimeter=0;entryX=0;entryY=0.0714;" target="p1_ui" value="">
                     <mxGeometry relative="1" as="geometry">
-                        
                         <mxPoint x="270" y="260" as="sourcePoint"/>
                         <mxPoint x="310" y="291" as="targetPoint"/>
                     </mxGeometry>
@@ -674,7 +673,7 @@
         </mxGraphModel>
     </diagram>
     <diagram id="p4" name="4 Perception front end">
-        <mxGraphModel dx="1696" dy="773" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="900" math="0" shadow="0">
+        <mxGraphModel dx="1713" dy="899" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="650" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -706,25 +705,25 @@
                     <mxGeometry height="28" width="82" x="1468" y="22" as="geometry"/>
                 </mxCell>
                 <mxCell id="p4_contract" parent="1" style="swimlane;rounded=1;arcSize=3;startSize=28;fontSize=14;fontStyle=1;html=1;whiteSpace=wrap;fillColor=#eeeeee;strokeColor=#bbbbbb;swimlaneFillColor=#fbfbfb;collapsible=0;container=1;" value="Contract: what a robot must provide" vertex="1">
-                    <mxGeometry height="460" width="360" x="40" y="95" as="geometry"/>
+                    <mxGeometry height="360" width="360" x="40" y="95" as="geometry"/>
                 </mxCell>
                 <mxCell id="p4_c10" parent="p4_contract" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#e1d5e7;strokeColor=#9673a6;" value="&lt;b&gt;RGB + depth + camera_info&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;rgb8 · 32FC1 metres · rectified pinhole&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;approximately synced&lt;/font&gt;" vertex="1">
-                    <mxGeometry height="80" width="330" x="15" y="40" as="geometry"/>
+                    <mxGeometry height="70" width="330" x="15" y="35" as="geometry"/>
                 </mxCell>
                 <mxCell id="p4_c11" parent="p4_contract" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#e1d5e7;strokeColor=#9673a6;" value="&lt;b&gt;Label image + id → class table&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;32SC1 per pixel + JSON names&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;ids mapped by name&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;optional confidence image (32FC1)&lt;/font&gt;" vertex="1">
-                    <mxGeometry height="95" width="330" x="15" y="135" as="geometry"/>
+                    <mxGeometry height="85" width="330" x="15" y="120" as="geometry"/>
                 </mxCell>
                 <mxCell id="p4_c12" parent="p4_contract" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#e1d5e7;strokeColor=#9673a6;" value="&lt;b&gt;TF world → camera&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;at the image stamp (localization / odometry)&lt;/font&gt;" vertex="1">
-                    <mxGeometry height="75" width="330" x="15" y="245" as="geometry"/>
+                    <mxGeometry height="55" width="330" x="15" y="220" as="geometry"/>
                 </mxCell>
                 <mxCell id="p4_c13" parent="p4_contract" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=11;spacing=4;" value="&lt;b&gt;Today:&lt;/b&gt; Isaac Sim provides ground-truth labels.&lt;br&gt;&lt;b&gt;Real robot:&lt;/b&gt; a segmentation model must produce the label image (e.g. semantic_inference).&lt;br&gt;Model confidence enters as confidence bins (cloud_in.md)." vertex="1">
-                    <mxGeometry height="120" width="330" x="15" y="330" as="geometry"/>
+                    <mxGeometry height="65" width="330" x="15" y="285" as="geometry"/>
                 </mxCell>
                 <mxCell id="p4_c14" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;b&gt;Isaac Sim / tour bag&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;GT labels&lt;/font&gt;" vertex="1">
-                    <mxGeometry height="70" width="170" x="40" y="590" as="geometry"/>
+                    <mxGeometry height="60" width="170" x="40" y="485" as="geometry"/>
                 </mxCell>
                 <mxCell id="p4_c15" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;dashPattern=6 3;strokeWidth=2;" value="&lt;b&gt;Real robot&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;+ segmentation model&lt;/font&gt;" vertex="1">
-                    <mxGeometry height="70" width="170" x="230" y="590" as="geometry"/>
+                    <mxGeometry height="60" width="170" x="230" y="485" as="geometry"/>
                 </mxCell>
                 <mxCell id="p4_c16" edge="1" parent="1" source="p4_c14" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.25;entryY=1;" target="p4_contract" value="">
                     <mxGeometry relative="1" as="geometry"/>
@@ -733,13 +732,25 @@
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="p4_c18" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#f5f5f5;strokeColor=#666666;" value="&lt;b&gt;depth_image_proc&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;point_cloud_xyzrgb_node&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;back-project → organized XYZRGB&lt;/font&gt;" vertex="1">
-                    <mxGeometry height="85" width="240" x="450" y="105" as="geometry"/>
+                    <mxGeometry height="70" width="240" x="450" y="130" as="geometry"/>
                 </mxCell>
                 <mxCell id="p4_c19" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;semantic_cloud_adapter&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;label id → class → instance id&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;drop NaN / too-near points&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;move to output_frame&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;pose from TF&lt;/font&gt;" vertex="1">
-                    <mxGeometry height="135" width="240" x="450" y="250" as="geometry"/>
+                    <mxGeometry height="110" width="240" x="450" y="240" as="geometry"/>
                 </mxCell>
-                <mxCell id="p4_c20" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#e1d5e7;strokeColor=#9673a6;" value="&lt;b&gt;/cloud_in&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;SemanticPointCloud&lt;/font&gt;" vertex="1">
-                    <mxGeometry height="70" width="240" x="450" y="440" as="geometry"/>
+                <mxCell id="p4_c20" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#e1d5e7;strokeColor=#9673a6;" value="&lt;b&gt;/cloud_in&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;SemanticPointCloud · static classes only&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="50" width="240" x="450" y="525" as="geometry"/>
+                </mxCell>
+                <mxCell id="p4_sem" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#e1d5e7;strokeColor=#9673a6;" value="&lt;b&gt;/semantic_cloud&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;SemanticPointCloud · all classes&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="50" width="240" x="450" y="375" as="geometry"/>
+                </mxCell>
+                <mxCell id="p4_filt" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;dynamic_filter (ours, C++)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;drop dynamic classes (people)&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="50" width="240" x="450" y="450" as="geometry"/>
+                </mxCell>
+                <mxCell id="p4_esf" edge="1" parent="1" source="p4_sem" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;" target="p4_filt" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="p4_efc" edge="1" parent="1" source="p4_filt" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;" target="p4_c20" value="">
+                    <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="p4_c21" edge="1" parent="1" source="p4_c10" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;" target="p4_c18" value="">
                     <mxGeometry relative="1" as="geometry"/>
@@ -753,82 +764,68 @@
                 <mxCell id="p4_c24" edge="1" parent="1" source="p4_c12" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;" target="p4_c19" value="">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="p4_c25" edge="1" parent="1" source="p4_c19" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;" target="p4_c20" value="">
+                <mxCell id="p4_c25" edge="1" parent="1" source="p4_c19" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;" target="p4_sem" value="">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="p4_vox" parent="1" style="swimlane;rounded=1;arcSize=3;startSize=28;fontSize=14;fontStyle=1;html=1;whiteSpace=wrap;fillColor=#eeeeee;strokeColor=#bbbbbb;swimlaneFillColor=#fbfbfb;collapsible=0;container=1;fillColor=#dddddd;" value="voxeland_server (MAPIRlab, C++)" vertex="1">
-                    <mxGeometry height="420" width="380" x="740" y="95" as="geometry"/>
+                    <mxGeometry height="325" width="380" x="740" y="95" as="geometry"/>
                 </mxCell>
                 <mxCell id="p4_c26" parent="p4_vox" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#f5f5f5;strokeColor=#666666;" value="&lt;b&gt;Ray casting into a Bonxai grid&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;10 cm voxels · occupancy log-odds&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;far points only carve free space&lt;/font&gt;" vertex="1">
-                    <mxGeometry height="80" width="340" x="20" y="40" as="geometry"/>
+                    <mxGeometry height="70" width="340" x="20" y="40" as="geometry"/>
                 </mxCell>
                 <mxCell id="p4_c27" parent="p4_vox" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#f5f5f5;strokeColor=#666666;" value="&lt;b&gt;Semantic fusion per voxel&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Dirichlet evidence over the categories&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;argmax = class · entropy = uncertainty&lt;/font&gt;" vertex="1">
-                    <mxGeometry height="80" width="340" x="20" y="135" as="geometry"/>
+                    <mxGeometry height="70" width="340" x="20" y="125" as="geometry"/>
                 </mxCell>
                 <mxCell id="p4_c28" parent="p4_vox" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fontSize=11;spacing=8;fillColor=#ffffff;strokeColor=#cccccc;" value="&lt;b&gt;Outputs&lt;/b&gt;&lt;br&gt;• bonxai_point_cloud_centers: occupied voxels, top-class colour&lt;br&gt;• save_map → voxeland_pointcloud.ply (+ uncertainty)&lt;br&gt;• /voxeland/get_class_distributions: per-point class probabilities&lt;br&gt;&lt;br&gt;&lt;i&gt;Categories and point fields are latched from the first cloud.&lt;/i&gt;" vertex="1">
-                    <mxGeometry height="170" width="340" x="20" y="230" as="geometry"/>
+                    <mxGeometry height="100" width="340" x="20" y="210" as="geometry"/>
                 </mxCell>
-                <mxCell id="p4_c29" edge="1" parent="1" source="p4_c20" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;entryX=0;entryY=0.75;" target="p4_vox" value="">
+                <mxCell id="p4_c29" edge="1" parent="1" source="p4_c20" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.9;" target="p4_vox" value="">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="p4_edet" edge="1" parent="1" source="p4_c20" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;exitX=1;exitY=0.85;entryX=0;entryY=0.5;" target="p4_det" value="">
+                <mxCell id="p4_edet" edge="1" parent="1" source="p4_sem" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=0.5;entryY=1;" target="p4_det" value="">
                     <mxGeometry relative="1" as="geometry">
-                        <Array as="points">
-                            <mxPoint x="715" y="500"/>
-                            <mxPoint x="715" y="530"/>
-                            <mxPoint x="1145" y="530"/>
-                            <mxPoint x="1145" y="550"/>
-                        </Array>
+                        <Array as="points"><mxPoint x="425" y="400"/><mxPoint x="425" y="600"/></Array>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="p4_edv" edge="1" parent="1" source="p4_det" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" target="p4_c33" value="">
+                <mxCell id="p4_edv" edge="1" parent="1" source="p4_det" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;exitX=1;exitY=0.85;entryX=1;entryY=0.5;" target="p4_c33" value="">
                     <mxGeometry relative="1" as="geometry">
-                        <Array as="points">
-                            <mxPoint x="1580" y="550"/>
-                            <mxPoint x="1580" y="367"/>
-                        </Array>
+                        <Array as="points"><mxPoint x="1580" y="538"/><mxPoint x="1580" y="325"/></Array>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="p4_edu" edge="1" parent="1" source="p4_det" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;dashed=1;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" target="p4_c34" value="">
+                <mxCell id="p4_edu" edge="1" parent="1" source="p4_det" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;dashed=1;exitX=1;exitY=0.25;entryX=0;entryY=0.5;" target="p4_c34" value="">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="p4_c30" edge="1" parent="1" source="p4_c26" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;" target="p4_c27" value="">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="p4_c31" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;voxel_query (ours)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;1 · snapshot of the map cloud&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;2 · class distributions for a box / classes&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;→ /voxel_query/result (PointCloud2)&lt;/font&gt;" vertex="1">
-                    <mxGeometry height="105" width="390" x="1170" y="105" as="geometry"/>
+                    <mxGeometry height="90" width="390" x="1170" y="100" as="geometry"/>
                 </mxCell>
                 <mxCell id="p4_c32" parent="1" style="shape=note;size=14;whiteSpace=wrap;html=1;fontSize=12;spacing=6;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;b&gt;voxeland_pointcloud.ply&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;pcl_viewer (apt pcl-tools)&lt;/font&gt;" vertex="1">
-                    <mxGeometry height="60" width="390" x="1170" y="240" as="geometry"/>
+                    <mxGeometry height="50" width="390" x="1170" y="215" as="geometry"/>
                 </mxCell>
                 <mxCell id="p4_c33" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#f5f5f5;strokeColor=#666666;" value="&lt;b&gt;RViz&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;voxel map · query result · detections&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;static farm scene graph (hydra_visualizer loads *_dsg.json)&lt;/font&gt;" vertex="1">
-                    <mxGeometry height="75" width="390" x="1170" y="330" as="geometry"/>
+                    <mxGeometry height="70" width="390" x="1170" y="290" as="geometry"/>
                 </mxCell>
-                <mxCell id="p4_det" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;object_detector (ours, C++)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;per class: voxel grid → Euclidean clusters → yaw box&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;→ /object_detector/detections · markers&lt;/font&gt;" vertex="1">
-                    <mxGeometry height="70" width="390" x="1170" y="515" as="geometry"/>
+                <mxCell id="p4_det" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;object_detector (ours, C++)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;per class: voxel grid → Euclidean clusters → yaw box&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;→ /object_detector/detections · markers (people included)&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="80" width="380" x="740" y="470" as="geometry"/>
                 </mxCell>
                 <UserObject label="&lt;b&gt;→ Scene graph updater (p.5)&lt;/b&gt;" link="data:page/id,p5" id="p4_c34">
                     <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#dae8fc;strokeColor=#6c8ebf;dashed=1;dashPattern=6 3;strokeWidth=2;" vertex="1">
-                        <mxGeometry height="60" width="390" x="1170" y="435" as="geometry"/>
+                        <mxGeometry height="50" width="390" x="1170" y="465" as="geometry"/>
                     </mxCell>
                 </UserObject>
-                <mxCell id="p4_c35" edge="1" parent="1" source="p4_vox" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;exitX=1;exitY=0.15;" target="p4_c31" value="">
+                <mxCell id="p4_c35" edge="1" parent="1" source="p4_vox" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;exitX=1;exitY=0.1538;entryX=0;entryY=0.5;" target="p4_c31" value="">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="p4_c36" edge="1" parent="1" source="p4_vox" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;exitX=1;exitY=0.45;" target="p4_c32" value="">
+                <mxCell id="p4_c36" edge="1" parent="1" source="p4_vox" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;exitX=1;exitY=0.4462;entryX=0;entryY=0.5;" target="p4_c32" value="">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="p4_c37" edge="1" parent="1" source="p4_vox" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;exitX=1;exitY=0.7;" target="p4_c33" value="">
+                <mxCell id="p4_c37" edge="1" parent="1" source="p4_vox" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;exitX=1;exitY=0.7077;entryX=0;entryY=0.5;" target="p4_c33" value="">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="p4_c38" edge="1" parent="1" source="p4_vox" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;dashed=1;exitX=1;exitY=0.95;" target="p4_c34" value="">
+                <mxCell id="p4_c38" edge="1" parent="1" source="p4_vox" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;endArrow=block;endFill=1;strokeColor=#555555;labelBackgroundColor=#ffffff;dashed=1;exitX=1;exitY=0.95;entryX=0.2;entryY=0;" target="p4_c34" value="">
                     <mxGeometry relative="1" as="geometry"/>
-                </mxCell>
-                <mxCell id="p4_c39" parent="1" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fontSize=11;spacing=8;fillColor=#ffffff;strokeColor=#cccccc;" value="&lt;b&gt;Run&lt;/b&gt;  cd data/maps &amp;&amp; ros2 launch ninsar_bringup isaac_voxeland.launch.yaml  →  then  ros2 bag play ../bags/isaac/short_tour/&lt;br&gt;Starts depth_image_proc, the adapter, voxeland_server, object_detector, voxel_query, hydra_visualizer (static farm graph) and RViz." vertex="1">
-                    <mxGeometry height="75" width="670" x="450" y="545" as="geometry"/>
-                </mxCell>
-                <mxCell id="p4_c40" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;dashPattern=6 3;strokeWidth=2;" value="&lt;b&gt;Explored alternative: Hydra&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;builds a scene graph online from RGB-D + labels (places, objects, rooms); see docs/guides/hydra.md&lt;/font&gt;" vertex="1">
-                    <mxGeometry height="60" width="670" x="450" y="645" as="geometry"/>
                 </mxCell>
             </root>
         </mxGraphModel>
@@ -883,7 +880,7 @@
                 <mxCell id="p5_c15" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#dae8fc;strokeColor=#6c8ebf;dashed=1;dashPattern=6 3;strokeWidth=2;" value="&lt;b&gt;3 · Associate&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;class agreement + footprint overlap&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;leftover voxel clusters&lt;/font&gt;" vertex="1">
                     <mxGeometry height="85" width="250" x="340" y="350" as="geometry"/>
                 </mxCell>
-                <mxCell id="p5_c16" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#dae8fc;strokeColor=#6c8ebf;dashed=1;dashPattern=6 3;strokeWidth=2;" value="&lt;b&gt;People → DYNAMIC layer&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;latest pose, kept out of the static map&lt;/font&gt;" vertex="1">
+                <mxCell id="p5_c16" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#dae8fc;strokeColor=#6c8ebf;dashed=1;dashPattern=6 3;strokeWidth=2;" value="&lt;b&gt;People → DYNAMIC layer&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;latest pose, from the detections&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;kept out of the static map&lt;/font&gt;" vertex="1">
                     <mxGeometry height="80" width="250" x="340" y="480" as="geometry"/>
                 </mxCell>
                 <mxCell id="p5_c17" parent="1" style="rhombus;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#6c8ebf;dashed=1;" value="&lt;b&gt;Outcome&lt;/b&gt;" vertex="1">
@@ -1116,7 +1113,7 @@
                 <mxCell id="p8_ros_t" parent="p8_ros" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#666666;whiteSpace=wrap;" value="cd ros &amp;amp;&amp;amp; colcon build · build/ install/ log/ appear only here · dependencies: rosdep (apt) + upstream.repos + patches/, no pip, no venv" vertex="1">
                     <mxGeometry height="30" width="960" x="20" y="32" as="geometry"/>
                 </mxCell>
-                <UserObject label="&lt;b&gt;ninsar_perception → p.4&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;semantic_cloud_adapter: depth + labels → cloud_in&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;object_detector: cloud_in → 3D objects&lt;/font&gt;" link="data:page/id,p4" id="p8_perc">
+                <UserObject label="&lt;b&gt;ninsar_perception → p.4&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;semantic_cloud_adapter: labels → cloud&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;object_detector: cloud → 3D objects&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;dynamic_filter: cloud without people → cloud_in&lt;/font&gt;" link="data:page/id,p4" id="p8_perc">
                     <mxCell parent="p8_ros" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontSize=12;spacing=6;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1">
                         <mxGeometry height="110" width="225" x="20" y="70" as="geometry"/>
                     </mxCell>

@@ -38,7 +38,7 @@ package with `rm -rf build/<package> install/<package>` and build it again.
 ## Test
 
 ```bash
-colcon test --packages-select ninsar_perception ninsar_mapping ninsar_farm ninsar_bag_fix ninsar_lidar_calib ninsar_tf_tools
+colcon test --packages-select ninsar_perception ninsar_mapping ninsar_bringup ninsar_farm ninsar_bag_fix ninsar_lidar_calib ninsar_tf_tools
 colcon test-result --verbose
 ```
 
@@ -48,7 +48,7 @@ colcon test-result --verbose
 
 | package | role |
 |---|---|
-| `ninsar_perception` | perception front end: `semantic_cloud_adapter` (depth + labels → `cloud_in`), `object_detector` (`cloud_in` → per-frame 3D objects) |
+| `ninsar_perception` | perception front end: `semantic_cloud_adapter` (depth + labels → `semantic_cloud`), `object_detector` (→ per-frame 3D objects), `dynamic_filter` (→ `cloud_in`, without people) |
 | `ninsar_mapping` | Voxeland server config, `voxel_query` (box/class queries on the map), `tf_to_pose_cov` |
 | `ninsar_bringup` | system launch files, rviz, per-scenario configs (`config/isaac/`) |
 | `ninsar_farm` | farm GeoJSON library and editor, farm scene graph builders |

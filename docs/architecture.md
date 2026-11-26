@@ -12,9 +12,10 @@ From a farm description to a scene graph of the farm, shown in RViz and open to 
    simulated farm and publishes the same ROS 2 interface a real robot has: RGB, depth,
    camera_info, a label image with its labels JSON, and TF. Recordings go to `data/bags/`.
 3. **Perception front end.** `semantic_cloud_adapter` turns depth and labels into the semantic
-   cloud `cloud_in`. The Voxeland server integrates it into a semantic voxel map, and
-   `object_detector` turns each frame into 3D objects. In simulation the labels are ground
-   truth; on robots they'll come from a segmentation model.
+   cloud `semantic_cloud`. `object_detector` turns each frame into 3D objects, people included.
+   `dynamic_filter` drops the people from the cloud, and the Voxeland server integrates the rest
+   (`cloud_in`) into a semantic voxel map. In simulation the labels are ground truth; on robots
+   they'll come from a segmentation model.
 4. **Farm scene graph.** A spark_dsg graph: farm → parcels → rows → objects, plus a separate
    dynamic layer for people, empty for now. RViz shows it next to the voxel map, `farm_dsg` checks
    and queries it, and `voxel_query` queries the map. Updating the graph from perception is future
@@ -25,7 +26,7 @@ From a farm description to a scene graph of the farm, shown in RViz and open to 
 | part | package / folder |
 |---|---|
 | farm editor, GeoJSON, scene graph builders and queries | `ros/src/ninsar_farm` |
-| `semantic_cloud_adapter`, `object_detector` | `ros/src/ninsar_perception` |
+| `semantic_cloud_adapter`, `object_detector`, `dynamic_filter` | `ros/src/ninsar_perception` |
 | Voxeland config, `voxel_query`, `tf_to_pose_cov` | `ros/src/ninsar_mapping` |
 | system launch files, rviz, per-scenario configs | `ros/src/ninsar_bringup` |
 | robot bag repair, lidar calibration, TF tuning | `ros/src/ninsar_bag_fix`, `ninsar_lidar_calib`, `ninsar_tf_tools` |
@@ -52,7 +53,7 @@ three places, and a change on one side has to keep these working:
 The specs are the contracts between these parts:
 
 - [cloud_in.md](specs/cloud_in.md): the semantic cloud from the adapter to the
-  Voxeland server and the detector.
+  detector and, without people, to the Voxeland server.
 - [detections.md](specs/detections.md): the detector's output.
 - [farm_geojson.md](specs/farm_geojson.md): the farm description the editor writes.
 - [farm_dsg.md](specs/farm_dsg.md): the farm scene graph.
@@ -67,7 +68,7 @@ Every page of [diagrams/ninsar_overview.drawio](diagrams/ninsar_overview.drawio)
 | [1 Farm editor](diagrams/png/1_farm_editor.png) | drawing the farm prior |
 | [2 GeoJSON → DSG](diagrams/png/2_geojson_dsg.png) | building the scene graph from the prior |
 | [3 Isaac Sim](diagrams/png/3_isaac_sim.png) | the simulated sensor rig and scene |
-| [4 Perception front end](diagrams/png/4_perception_front_end.png) | depth + labels → `cloud_in` → map and objects |
+| [4 Perception front end](diagrams/png/4_perception_front_end.png) | depth + labels → `semantic_cloud` → objects and map |
 | [5 DSG update (planned)](diagrams/png/5_dsg_update_planned.png) | keeping the graph up to date from perception |
 | [6 Query & metadata](diagrams/png/6_query_metadata.png) | querying the graph and attaching metadata |
 | [7 Repositories](diagrams/png/7_repositories.png) | this repo's layout in detail |

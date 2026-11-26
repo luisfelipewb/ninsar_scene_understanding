@@ -6,10 +6,11 @@ semantic_cloud_adapter:
     labels_image_topic: /sensor_rig/front_camera/semantic_segmentation   # 32SC1 label ids
     labels_json_topic: /sensor_rig/front_camera/semantic_labels          # {"3": {"class": "ground"}, ...}
     confidence_topic: ""          # ground truth: no per-pixel confidence
-    output_topic: cloud_in
+    output_topic: semantic_cloud  # all classes; dynamic_filter makes cloud_in from it
 
-    # Classes mapped into the voxel map, in this order; "unknown" is appended last.
+    # Classes of the cloud, in this order; "unknown" is appended last.
     # Fixed for the whole run: the server reads the category list from the first cloud only.
+    # dynamic_filter keeps some of them (person) out of the voxel map.
     # A class missing here reaches the server as "unknown" and is drawn in camera RGB.
     categories: [ground, tree, grapevine, lemon, cabbage, fence, building, obstacle,
                  person, landmark_d4, landmark_d6, landmark_d8, landmark_d10, landmark_d12, landmark_d20]

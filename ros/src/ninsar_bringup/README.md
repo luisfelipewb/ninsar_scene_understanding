@@ -7,7 +7,7 @@ given robot or simulator.
 | path | |
 |---|---|
 | `launch/isaac_voxeland.launch.yaml` | Voxeland + perception on an Isaac Sim bag |
-| `config/isaac/` | Isaac-specific params: `semantic_cloud_adapter.yaml`, `object_detector.yaml` |
+| `config/isaac/` | Isaac-specific params: `semantic_cloud_adapter.yaml`, `dynamic_filter.yaml`, `object_detector.yaml` |
 | `config/farm_viz.yaml` | hydra_visualizer renderer config for farm scene graphs |
 | `rviz/` | rviz configs for the launch files |
 

@@ -1,12 +1,21 @@
-# Voxeland `cloud_in` input specification
+# Semantic cloud specification (`semantic_cloud`, `cloud_in`)
 
 What `voxeland_server` actually reads from its input, and how
-[`semantic_cloud_adapter`](../../ros/src/ninsar_perception/ninsar_perception/semantic_cloud_adapter.py) produces it.
+[`semantic_cloud_adapter`](../../ros/src/ninsar_perception/ninsar_perception/semantic_cloud_adapter.py) and
+[`dynamic_filter`](../../ros/src/ninsar_perception/src/dynamic_filter_node.cpp) produce it.
 Traced through upstream `voxeland_server.cpp::insertCloudCallback`, `semantics_ros_wrapper.hpp`,
 `voxeland_map/semantics.{hpp,cpp}`, `cell_types/{Semantics,RGBSemantics}.hpp` and
 `probabilistic_map_templated.hpp` (MAPIRlab/Voxeland `389e3ec`).
 
-Message: `segmentation_msgs/SemanticPointCloud` on `cloud_in`.
+Two topics carry the same message, `segmentation_msgs/SemanticPointCloud`:
+
+| Topic | From | To | Points |
+|---|---|---|---|
+| `semantic_cloud` | `semantic_cloud_adapter` | `object_detector`, `dynamic_filter` | all classes |
+| `cloud_in` | `dynamic_filter` | `voxeland_server` | without the [dynamic classes](#dynamic-classes); all else is identical |
+
+Everything below holds for both. The server's constraints are the stricter ones, so the detector
+relies on them too.
 
 ## Fields
 
@@ -49,11 +58,32 @@ Pixels whose label id has no class name, or whose class is not in `categories`
 A full per-pixel softmax doesn't fit this interface without a further encoding, such as
 clustering the distributions into local instances. That isn't implemented.
 
+## Dynamic classes
+
+Classes that move on their own don't belong in a map: the places a person walked through can stay
+marked as occupied. `dynamic_filter` drops their points, so **`cloud_in` never contains a point of a
+dynamic class**.
+
+- The filter's `dynamic_classes` param lists them by name: `person` for now. It has to equal `dynamic`
+  in the farm catalog (`ninsar_farm`'s `config/farm_schema.yaml`), and each class has to be in the
+  adapter's `categories`. A test in `ninsar_bringup` checks both; the filter warns about the second.
+- Only points are removed. `categories` and `instances` pass through unchanged, so class indices and
+  colours are the same for the map and the detections. In `cloud_in`, `categories` therefore lists
+  classes that have no points.
+- A point is dropped if its instance lists a dynamic class in any result, whatever the score. Points
+  whose `instance_id` is outside the table are dropped too.
+- The points are dropped at any range, so far ones don't carve free space either. They aren't sent
+  as `unknown`: the space where a person stands is simply not observed.
+- The filter uses the label alone. Isaac's labels are exact, but with a segmentation model, missed
+  people and loose mask edges would still end up in the map.
+- A cloud the filter can't read is not forwarded, because it would map the dynamic classes.
+
 ## Label ids
 
 The label id → class name table comes from the `semantic_labels` JSON (Isaac Sim), matched by
 its `time_stamp` to the label image. Ids are mapped by **name**, so the mapping holds if the
 writer reassigns ids. Before the first JSON arrives, or if no JSON matches a frame's stamp,
-the adapter uses the merged table, seeded from the `label_names` param.
+the adapter uses the merged table, seeded from the `label_names` param. That table then also
+decides which points are dynamic.
 
 `test/test_semantic_cloud_adapter.py` checks the constraints above on the encoding functions.

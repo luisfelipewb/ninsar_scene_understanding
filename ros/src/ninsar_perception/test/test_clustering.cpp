@@ -43,7 +43,7 @@ std::vector<InstanceClass> ground_truth_table()
   return decode_instance_table(instances, kCategories);
 }
 
-// cloud_in layout: x, y, z, rgb (float32), instance_id (int32)
+// semantic_cloud layout: x, y, z, rgb (float32), instance_id (int32)
 sensor_msgs::msg::PointCloud2 make_cloud(const std::vector<Eigen::Vector3f> & xyz, const std::vector<int32_t> & ids,
                                          bool with_instance_id = true)
 {

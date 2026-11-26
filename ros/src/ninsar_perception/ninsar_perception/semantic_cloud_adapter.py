@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """
-Feeds the Voxeland server (cloud_in, segmentation_msgs/SemanticPointCloud) from an
-organized RGB point cloud plus a per-pixel semantic label image.
+Builds the semantic cloud (semantic_cloud, segmentation_msgs/SemanticPointCloud) from an
+organized RGB point cloud plus a per-pixel semantic label image. It's the input of object_detector
+and, through dynamic_filter, of the Voxeland server (cloud_in).
 
 Pipeline (see docs/specs/cloud_in.md for the exact contract with the server):
 
   rgb + depth + camera_info -> depth_image_proc/point_cloud_xyzrgb_node -> points (organized)
-  points + label image (+ optional confidence image) + labels JSON + TF -> this node -> cloud_in
+  points + label image (+ optional confidence image) + labels JSON + TF -> this node -> semantic_cloud
 
 The organized cloud keeps one point per pixel, so the label of each point is read
 from the label image at the same pixel. Label ids are mapped to class names with the
@@ -220,8 +221,8 @@ class SemanticCloudAdapter(Node):
         # Optional per-pixel confidence (32FC1, same size as the label image); "" = ground truth.
         self.declare_parameter("confidence_topic", "")
         self.declare_parameter("confidence_bins", 10)
-        self.declare_parameter("output_topic", "cloud_in")
-        # Fixed, ordered classes mapped into the map; "unknown" is appended last.
+        self.declare_parameter("output_topic", "semantic_cloud")
+        # Fixed, ordered classes of the cloud; "unknown" is appended last.
         self.declare_parameter("categories", ["ground"])
         # Fallback label id -> class name table (index = id), used until/unless the JSON arrives.
         self.declare_parameter("label_names", [""])

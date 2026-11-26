@@ -3,7 +3,7 @@
 <package format="3">
   <name>ninsar_perception</name>
   <version>0.0.0</version>
-  <description>NINSAR perception front end: semantic_cloud_adapter builds the semantic cloud_in from depth and label images; object_detector turns cloud_in into per-frame 3D objects (class clusters and boxes).</description>
+  <description>NINSAR perception front end: semantic_cloud_adapter builds the semantic cloud from depth and label images; object_detector turns it into per-frame 3D objects (class clusters and boxes); dynamic_filter drops the classes that move and feeds the Voxeland server (cloud_in).</description>
   <maintainer email="luisfelipewb@gmail.com">Luis Felipe Wolf Batista</maintainer>
   <license>TODO</license>
 

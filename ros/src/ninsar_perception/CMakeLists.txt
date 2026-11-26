@@ -28,12 +28,20 @@ target_link_libraries(clustering PUBLIC
   ${PCL_LIBRARIES} ${OpenCV_LIBS} Eigen3::Eigen
   ${sensor_msgs_TARGETS} ${vision_msgs_TARGETS})
 
+# Pure dynamic-class filter code, shared by the node and the tests (not installed).
+add_library(dynamic_filter_core STATIC src/dynamic_filter.cpp)
+target_include_directories(dynamic_filter_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(dynamic_filter_core PUBLIC ${sensor_msgs_TARGETS} ${vision_msgs_TARGETS})
+
+add_executable(dynamic_filter src/dynamic_filter_node.cpp)
+target_link_libraries(dynamic_filter dynamic_filter_core rclcpp::rclcpp ${segmentation_msgs_TARGETS})
+
 add_executable(object_detector src/object_detector_node.cpp)
 target_link_libraries(object_detector
   clustering rclcpp::rclcpp
   ${segmentation_msgs_TARGETS} ${visualization_msgs_TARGETS} ${geometry_msgs_TARGETS} ${std_msgs_TARGETS})
 
-install(TARGETS object_detector DESTINATION lib/${PROJECT_NAME})
+install(TARGETS object_detector dynamic_filter DESTINATION lib/${PROJECT_NAME})
 
 # Python nodes: the ninsar_perception module plus one launcher script per node.
 ament_python_install_package(${PROJECT_NAME})
@@ -43,6 +51,8 @@ if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
   ament_add_gtest(test_clustering test/test_clustering.cpp)
   target_link_libraries(test_clustering clustering)
+  ament_add_gtest(test_dynamic_filter test/test_dynamic_filter.cpp)
+  target_link_libraries(test_dynamic_filter dynamic_filter_core)
 
   find_package(ament_cmake_pytest REQUIRED)
   ament_add_pytest_test(test_semantic_cloud_adapter test/test_semantic_cloud_adapter.py)

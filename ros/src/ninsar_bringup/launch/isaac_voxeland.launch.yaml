@@ -1,6 +1,6 @@
 # Voxeland on the Isaac Sim tour bag, without voxeland_robot_perception:
 # rgb + depth -> depth_image_proc (organized cloud) -> semantic_cloud_adapter (labels, frame,
-# SemanticPointCloud) -> voxeland_server. The cloud_in contract is in docs/specs/cloud_in.md.
+# SemanticPointCloud) -> dynamic_filter (no people) -> voxeland_server. The cloud_in contract is in docs/specs/cloud_in.md.
 # Works from any directory; save_map writes the PLY into the cwd.
 launch:
   - arg:
@@ -34,7 +34,7 @@ launch:
   - arg:
       name: voxel_query
       default: "true"
-  # per-frame objects from cloud_in: /object_detector/{detections,markers,clusters} (docs/guides/object_detector.md)
+  # per-frame objects from semantic_cloud: /object_detector/{detections,markers,clusters} (docs/guides/object_detector.md)
   - arg:
       name: detector
       default: "true"
@@ -51,7 +51,7 @@ launch:
         - {from: depth_registered/image_rect, to: "$(var camera)/depth"}
         - {from: points, to: "$(var camera)/points"}
 
-  # organized cloud + label image + labels JSON + TF -> SemanticPointCloud on cloud_in
+  # organized cloud + label image + labels JSON + TF -> SemanticPointCloud on semantic_cloud
   - node:
       pkg: ninsar_perception
       exec: semantic_cloud_adapter
@@ -64,6 +64,15 @@ launch:
         - {name: labels_json_topic, value: "$(var camera)/semantic_labels"}
         - {name: output_frame, value: "$(var output_frame)"}
         - {name: drop_far_points, value: "$(var drop_far_points)"}
+
+  # semantic_cloud -> cloud_in without the points of dynamic classes (people), which don't belong in the map
+  - node:
+      pkg: ninsar_perception
+      exec: dynamic_filter
+      name: dynamic_filter
+      output: screen
+      param:
+        - from: "$(find-pkg-share ninsar_bringup)/config/isaac/dynamic_filter.yaml"
 
   # Voxeland mapping server, integrating cloud_in into the fixed frame of the bag
   - node:
@@ -84,7 +93,7 @@ launch:
       param:
         - from: "$(find-pkg-share ninsar_mapping)/config/voxel_query.yaml"
 
-  # cloud_in -> per-class clusters and yaw boxes, in the cloud's frame (ninsar_perception, C++/PCL)
+  # semantic_cloud -> per-class clusters and yaw boxes, in the cloud's frame (ninsar_perception, C++/PCL)
   - node:
       if: "$(var detector)"
       pkg: ninsar_perception

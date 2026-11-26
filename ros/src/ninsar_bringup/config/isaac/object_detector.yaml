@@ -1,16 +1,16 @@
-# ninsar_perception object_detector on the Isaac Sim tour bag: per-frame objects from cloud_in.
+# ninsar_perception object_detector on the Isaac Sim tour bag: per-frame objects from semantic_cloud.
 # Parameters: docs/guides/object_detector.md. Output format: docs/specs/detections.md. Input contract: docs/specs/cloud_in.md.
 object_detector:
   ros__parameters:
-    input_topic: cloud_in
-    max_range: 10.0               # m, sensor frame; cloud_in keeps farther points for free-space carving
+    input_topic: semantic_cloud   # all classes; cloud_in has no people
+    max_range: 10.0               # m, sensor frame; the cloud keeps farther points for free-space carving
     min_score: 0.0                # drop points whose class score is lower (useful with confidence bins)
     ignore_classes: [ground, unknown]
-    # Classes to detect, as named in cloud_in's categories; [""] = all but ignore_classes.
-    # person is mapped but not detected: walkers move, so their clusters are not landmarks.
-    classes: [tree, grapevine, lemon, cabbage, fence, building, obstacle,
+    # Classes to detect, as named in the cloud's categories; [""] = all but ignore_classes.
+    # person is detected but not mapped (dynamic_filter): walkers move, so they're not landmarks.
+    classes: [tree, grapevine, lemon, cabbage, fence, building, obstacle, person,
               landmark_d4, landmark_d6, landmark_d8, landmark_d10, landmark_d12, landmark_d20]
-    gravity_align: true           # yaw boxes upright in world, levelled with cloud_in's pose
+    gravity_align: true           # yaw boxes upright in world, levelled with the cloud's pose
     publish_clusters: true        # ~/clusters debug cloud (built only while someone subscribes)
     marker_line_width: 0.03
 

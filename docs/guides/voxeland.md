@@ -20,7 +20,7 @@ Voxeland is a **semantic voxel mapper**. It does two jobs:
    concentration parameters). The argmax gives the voxel's class, and the
    Dirichlet's expected entropy gives its uncertainty.
 
-Our pipeline has three nodes. Only the last one is Voxeland:
+Our pipeline has four nodes. Only the last one is Voxeland:
 
 ```
  bag / sensors                  depth_image_proc            ninsar_perception              voxeland (C++)
@@ -29,10 +29,12 @@ Our pipeline has three nodes. Only the last one is Voxeland:
  depth image    ─┼─ approx. ──► back-project depth ──┐
  camera_info    ─┘   sync       organized XYZRGB     │ approx. sync
  label image    ─────────────────────────────────────┼─► attach per-pixel        transform points to world
- labels JSON    ─────────────────────────────────────┤   instance_id, build  ──► ray-cast into Bonxai grid
+ labels JSON    ─────────────────────────────────────┤   instance_id, build      ray-cast into Bonxai grid
  TF             ─────────────────────────────────────┘   instances, frame, pose  fuse class evidence per voxel
-                                                         publish SemanticPointCloud  publish / save / query map
-                                                              on /cloud_in
+                                                         publish semantic_cloud  publish / save / query map
+                                                              │                         ▲
+                                                              └─► dynamic_filter ───────┘ /cloud_in
+                                                                  (drops people)
 ```
 
 The only link to the server is the `segmentation_msgs/SemanticPointCloud` message on
@@ -50,7 +52,7 @@ it is built around a Detectron2 instance-segmentation service and the COCO class
 |---|---|
 | `ros/src/upstream/voxeland/` | Clone of `MAPIRlab/Voxeland` (branch `humble`, pinned in `ros/upstream.repos`; only `ros/patches/voxeland_modehas.patch` applied). Holds the packages below. |
 | `ros/src/upstream/segmentation_msgs/` | Message package shared by Voxeland and the perception node (`SemanticPointCloud`, `InstanceSemanticMap`, …). |
-| `ros/src/ninsar_perception/` | Our perception front end: `semantic_cloud_adapter` (§4.2), which feeds the server, and `object_detector`. |
+| `ros/src/ninsar_perception/` | Our perception front end: `semantic_cloud_adapter` (§4.2) and `dynamic_filter` (§4.3), which feed the server, and `object_detector`. |
 | `ros/src/ninsar_mapping/` | Our mapping package: the server config (`config/voxeland_server.yaml`) and `voxel_query` (§5.6). |
 | `ros/src/ninsar_bringup/` | The launch file, rviz config and Isaac-specific parameters. |
 | `ros/build/`, `ros/install/`, `ros/log/` | colcon output. |
@@ -176,10 +178,18 @@ File: [semantic_cloud_adapter.py](../../ros/src/ninsar_perception/ninsar_percept
    `drop_far_points` to drop points beyond `max_range` instead.
 4. **Frame:** move the points into `output_frame` (default `zed_x_front`, FLU) and send
    TF `world ← output_frame` at the cloud stamp as `pose`. The server applies that pose.
-5. **Publish** `SemanticPointCloud` with fields `x y z rgb instance_id`, the fixed
+5. **Publish** `SemanticPointCloud` on `semantic_cloud`, with fields `x y z rgb instance_id`, the fixed
    instance table, and `categories` with `"unknown"` appended last.
 
-### 4.3 What reaches the server
+### 4.3 dynamic_filter
+
+File: [dynamic_filter_node.cpp](../../ros/src/ninsar_perception/src/dynamic_filter_node.cpp), parameters in
+[config/isaac/dynamic_filter.yaml](../../ros/src/ninsar_bringup/config/isaac/dynamic_filter.yaml).
+It drops the points of the `dynamic_classes` (`person`) and publishes the rest on `cloud_in`,
+otherwise unchanged. `object_detector` reads `semantic_cloud`, so people are still detected
+([cloud_in.md](../specs/cloud_in.md#dynamic-classes)).
+
+### 4.4 What reaches the server
 
 See [cloud_in.md](../specs/cloud_in.md) for every field: how the server uses it, the
 constraints that fail silently, and how model uncertainty can be carried. Two things matter
@@ -342,6 +352,7 @@ ground `#bcbcbc` · tree `#9DBBE3` · grapevine `#BFE3DF` · lemon `#B59CD9` ·
 cabbage `#FFF5CC` · fence `#FFD9BD` · building `#EE9D94` · obstacle `#F7ADCF` ·
 person `#e6194B` · landmark_d4 `#3cb44b` · landmark_d6 `#ffe119` · landmark_d8 `#4363d8` ·
 landmark_d10 `#f58231` · landmark_d12 `#911eb4` · landmark_d20 `#42d4f4` · unknown → camera RGB.
+`person` appears only on the detections: it isn't mapped (§4.3).
 A class missing from `categories` falls into `unknown`, so it shows in camera RGB.
 
 ### 5.5 Outputs
@@ -553,6 +564,7 @@ go through it. It holds:
 | You want to… | Look at |
 |---|---|
 | Change classes or their order | `categories` in `ninsar_bringup` `config/isaac/semantic_cloud_adapter.yaml`. The order sets the colours (§5.4). Keep it fixed during a run. |
+| Keep a moving class out of the map | Add it to `dynamic_classes` in `config/isaac/dynamic_filter.yaml`, and to `dynamic` in `ninsar_farm`'s `config/farm_schema.yaml` (a test keeps them equal). |
 | Map new Isaac label ids | Nothing, as long as the `semantic_labels` JSON names them. `label_names` is only the fallback table. |
 | Use another camera or dataset | The `camera` launch arg, the remaps of `point_cloud_xyzrgb_node`, and the adapter topics. Any organized XYZRGB cloud + label image works. |
 | Change the frame points are sent in | The `output_frame` launch arg. |

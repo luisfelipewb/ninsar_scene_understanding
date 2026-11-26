@@ -1,13 +1,13 @@
-// object_detector: per-frame 3D objects from cloud_in (segmentation_msgs/SemanticPointCloud).
+// object_detector: per-frame 3D objects from semantic_cloud (segmentation_msgs/SemanticPointCloud).
 //
-//   cloud_in -> split by class (ground/unknown dropped) -> per class VoxelGrid + Euclidean clusters
+//   semantic_cloud -> split by class (ground/unknown dropped) -> per class VoxelGrid + Euclidean clusters
 //            -> gravity-aligned yaw box per cluster
-//            -> ~/detections (vision_msgs/Detection3DArray, landmark list)
+//            -> ~/detections (vision_msgs/Detection3DArray, detection list)
 //               ~/markers    (visualization_msgs/MarkerArray, RViz)
 //               ~/clusters   (sensor_msgs/PointCloud2 x,y,z,rgb,cluster_id, debug)
 //
 // Everything is published in the cloud's frame and stamp (a measurement, not a world estimate).
-// Boxes are levelled with the sensor orientation carried in cloud_in's pose, so no TF is needed.
+// Boxes are levelled with the sensor orientation carried in the cloud's pose, so no TF is needed.
 // Input contract: docs/specs/cloud_in.md. Output format: docs/specs/detections.md.
 // Parameters: docs/guides/object_detector.md.
 
@@ -82,7 +82,7 @@ public:
   ObjectDetector()
   : Node("object_detector")
   {
-    const auto input_topic = declare_parameter<std::string>("input_topic", "cloud_in");
+    const auto input_topic = declare_parameter<std::string>("input_topic", "semantic_cloud");
     max_range_ = declare_parameter("max_range", 10.0);
     min_score_ = declare_parameter("min_score", 0.0);
     ignore_classes_ = declare_parameter<std::vector<std::string>>("ignore_classes", {"ground", kUnknown});
@@ -196,7 +196,7 @@ private:
       by_class = split_by_class(msg.cloud, decode_instance_table(msg.instances, msg.categories),
                                 options, &split);
     } catch (const std::runtime_error & e) {
-      warn_once("fields", std::string("Cannot read cloud_in, skipping frames: ") + e.what());
+      warn_once("fields", std::string("Cannot read the cloud, skipping frames: ") + e.what());
       return;
     }
     if (split.bad_instance) {

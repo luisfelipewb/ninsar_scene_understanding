@@ -1,4 +1,4 @@
-// Per-frame semantic object detection on a SemanticPointCloud (cloud_in): split the points by
+// Per-frame semantic object detection on a SemanticPointCloud (semantic_cloud): split the points by
 // class, downsample and Euclidean-cluster each class, fit a gravity-aligned yaw box per cluster.
 //
 // Pure functions on message structs and PCL clouds, no ROS graph (covered by
@@ -46,7 +46,7 @@ std::vector<InstanceClass> decode_instance_table(
 
 struct SplitOptions
 {
-  double max_range = 10.0;            // in the sensor frame; cloud_in keeps far points for carving
+  double max_range = 10.0;            // in the sensor frame; the cloud keeps far points for carving
   double min_score = 0.0;             // drop points whose class score is lower
   std::vector<bool> keep_category;    // per category index; false = not detected
   Eigen::Matrix3f rotation = Eigen::Matrix3f::Identity();  // sensor -> level frame

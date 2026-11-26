@@ -102,7 +102,9 @@ timeline plays. They walk at about 1.3 m/s in straight lines from point to point
 height it started at, so on relief set `people.terrain` (usually the same file as
 `trajectory.terrain`): each walker is then held at the ground under it on every
 frame. The characters stream from the Isaac assets server, so the first run needs
-the network. `--build-only`/`--save-stage` show them standing at their start.
+the network. `--build-only`/`--save-stage` show them standing at their start. People are in the
+recorded images and labels; the ROS side detects them but keeps them out of the map
+([cloud_in.md](../specs/cloud_in.md#dynamic-classes)).
 
 ## Record a bag for the ROS side
 
