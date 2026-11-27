@@ -24,7 +24,7 @@ import sys
 
 PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # sim/isaac
 REPO_DIR = os.path.dirname(os.path.dirname(PROJECT_DIR))
-DEFAULT_USD = os.path.join(PROJECT_DIR, "assets", "Montoldre_V4_small.usd")
+DEFAULT_USD = os.path.join(PROJECT_DIR, "assets", "Montoldre_short_tour.usd")
 DEFAULT_OUT = os.path.join(REPO_DIR, "ros", "src", "ninsar_farm", "config", "isaac_assets.json")
 LABEL_ATTR = "semantics:labels:class"
 UNLABELLED_GROUPS = ("/root/Props", "/root/Buildings")

@@ -15,7 +15,7 @@ what lets tools/bag_to_waypoints.py use it under the ROS 2 interpreter. The
 bake is driven by tools/bake_heightmap.py:
 
     ~/isaacsim/python.sh tools/bake_heightmap.py \
-        --usd assets/Montoldre_V3_grouped_clean.usdc --out assets/montoldre_heightmap.npz
+        --usd assets/Montoldre_short_tour.usd --out assets/montoldre_heightmap.npz
 
 Two details of the mesh the lookup has to respect, both checked rather than
 assumed. The grid spacing is not quite uniform -- it is ~1.969 m over most of
@@ -29,9 +29,8 @@ the source points.
 
 import numpy as np
 
-# The terrain in every Montoldre variant in assets/ -- the plain one, the
-# backup and the collected-with-cabbages copy carry the same mesh, vertex for
-# vertex, so one baked heightmap serves all three.
+# The terrain mesh of the Montoldre scene, which assets/montoldre_heightmap.npz
+# is baked from.
 MESH_PATH = "/root/Ground/Mesh_011"
 
 # Coordinates closer than this along one axis are the same lattice line, split

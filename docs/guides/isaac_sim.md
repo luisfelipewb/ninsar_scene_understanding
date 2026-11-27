@@ -34,11 +34,11 @@ cd ~/isaacsim
 P=~/workspaces/ninsar-scene-understanding/sim/isaac
 
 ./python.sh $P/run_scene.py $P/config/empty.yaml                 # rig in an empty scene, flying a 2 x 2 m square
-./python.sh $P/run_scene.py $P/config/montoldre.yaml --headless  # the Montoldre field, lawnmower over cabbage parcel 01
+./python.sh $P/run_scene.py $P/config/montoldre_short_tour.yaml --headless  # the Montoldre short tour, with walkers
 
 # write the assembled stage (path baked in, scrubbable in the GUI) and exit without playing
-./python.sh $P/run_scene.py $P/config/montoldre.yaml --headless --build-only \
-    --save-stage $P/assets/montoldre_cabbages_rig.usda
+./python.sh $P/run_scene.py $P/config/montoldre_short_tour.yaml --headless --build-only \
+    --save-stage $P/assets/montoldre_short_tour_rig.usda
 ```
 
 | flag | |
@@ -91,8 +91,8 @@ scipy's extrinsic `"xyz"`, everywhere.
 
 `trajectory.terrain` points at a baked heightmap and turns every `z` into a
 clearance above the ground under it, sampled per frame so the path hugs the
-relief between waypoints. Use it for paths written in flat `z`; not for
-`cabbage_01.yaml`, whose `z` already is the ground height at each cabbage.
+relief between waypoints. Use it for paths written in flat `z`, not for paths
+whose `z` already is the ground height.
 
 **People.** Each walker is a character from the Isaac People library, loaded at
 `<world>/Characters/<name>` with semantic class `person` and walked by
@@ -136,7 +136,7 @@ python3 tools/bag_to_waypoints.py ../../data/bags/robot/fixed/<session>_fixed/ba
 ```
 
 **Lawnmower over the cabbages** — the plants are read straight from the scene
-(default `assets/Montoldre_V4.usdc`): every visible prim whose name contains
+(default `assets/Montoldre_short_tour.usd`): every visible prim whose name contains
 `--match` (default `cabbage`; `--match lemon` for another crop), optionally
 only below `--under`. Rows are found from the data (the direction each plant's
 nearest neighbour lies in, then clustering at `--row-gap`), every plant is a
@@ -145,7 +145,7 @@ waypoint, turns are an overshoot plus a semicircle.
 what would be picked up.
 
 ```bash
-~/isaacsim/python.sh tools/cabbages_to_waypoints.py --out cabbage_v4.yaml
+~/isaacsim/python.sh tools/cabbages_to_waypoints.py --out cabbages.yaml
 ```
 
 **Lanes beside and between the rows of trees** — same plant and row finding,
@@ -157,8 +157,8 @@ side of row 1, up the middle, down the side of row 2. Outer lanes sit
 waypoint abreast of every tree it passes.
 
 ```bash
-~/isaacsim/python.sh tools/rows_to_lanes.py --out lemon_v4.yaml
-./python.sh run_scene.py config/montoldre_v4.yaml --waypoints config/waypoints/lemon_v4.yaml
+~/isaacsim/python.sh tools/rows_to_lanes.py --out lemons.yaml
+./python.sh run_scene.py config/montoldre_short_tour.yaml --waypoints config/waypoints/lemons.yaml
 ```
 
 **A tour of several paths** — stitch waypoint files and loose `x,y` points, in
@@ -170,9 +170,9 @@ tightest link turn is reported; add a point to open one up. z is left to
 `trajectory.terrain`.
 
 ```bash
-python3 tools/tour_from_points.py config/waypoints/lemon_v4.yaml -40,11 \
-    config/waypoints/cabbage_v4.yaml 8,-100 -7,-76 1.5,-11 35,3.5 99,27 --out tour_01.yaml
-./python.sh run_scene.py config/montoldre_v4.yaml --waypoints config/waypoints/tour_01.yaml
+python3 tools/tour_from_points.py config/waypoints/lemons.yaml -40,-110 \
+    config/waypoints/cabbages.yaml 8,-100 --out tour.yaml
+./python.sh run_scene.py config/montoldre_short_tour.yaml --waypoints config/waypoints/tour.yaml
 ```
 
 **Circle around a prim** — `--steps` waypoints on a circle of `--radius`
@@ -182,8 +182,7 @@ named after the prim unless `--name` is given. `--close` repeats the first
 waypoint at the end so the circle completes.
 
 ```bash
-~/isaacsim/python.sh tools/circle_facing_center.py assets/Montoldre_V4.usdc --prim Tractor --radius 5 --steps 12
-~/isaacsim/python.sh tools/circle_facing_center.py assets/Montoldre_V5.usdc --prim Crane_Lily --radius 2 --close
+~/isaacsim/python.sh tools/circle_facing_center.py assets/Montoldre_short_tour.usd --prim BuddhaStatue --radius 5 --steps 12 --close
 ```
 
 **Terrain heightmap** — bake once per environment. Montoldre's ground is a
@@ -192,7 +191,7 @@ straight off the mesh; how, and why bilinear interpolation is not enough, is in
 `rigsim/terrain_height.py`.
 
 ```bash
-~/isaacsim/python.sh tools/bake_heightmap.py --usd assets/Montoldre_V3_grouped_clean.usdc --out assets/montoldre_heightmap.npz
+~/isaacsim/python.sh tools/bake_heightmap.py --usd assets/Montoldre_short_tour.usd --out assets/montoldre_heightmap.npz
 ```
 
 **Segmentation viewer relay** — turns Isaac's `32SC1` label images into RGB for
@@ -209,15 +208,15 @@ ros2 run ninsar_perception seg_label_colorizer --ros-args -p camera_namespace:=/
 run_scene.py                 build scene + rig + TF graph (+ walkers) from a config, save it, fly it
 config/
   empty.yaml                 annotated reference config: empty scene, square path, one walker
-  montoldre.yaml             Montoldre field, cabbage parcel 01
-  waypoints/                 square.yaml, pom4x4_test.yaml (rosbag, timed), cabbage_01.yaml
+  montoldre_short_tour.yaml  Montoldre short-tour scene, the short_tour bag's tour and walkers
+  waypoints/                 square.yaml, pom4x4_test.yaml (rosbag, timed), short_tour.yaml
 rigsim/                      shared modules, importable under both interpreters
   scene_config.py            run-config schema and validation
   waypoint_config.py         waypoint YAML read/write
   trajectory.py              waypoints -> dense (N, 8) pose array: t, x, y, z, qw, qx, qy, qz
   terrain_height.py          ground height at (x, y) from a baked heightmap
 tools/                       standalone CLIs, see above
-assets -> ../../data/assets  tracked link: sensor_rig.usd, the Montoldre scenes, montoldre_heightmap.npz
+assets -> ../../data/assets  tracked link: sensor_rig.usd, Montoldre_short_tour.usd, montoldre_heightmap.npz
 ```
 
 ## Notes

@@ -8,8 +8,8 @@ one: down one row, a curved turn at the end, back up the next. --under limits
 the search to one subtree when the scene has more plants than the ones wanted.
 run_scene.py replays the file like any other:
 
-    ~/isaacsim/python.sh tools/cabbages_to_waypoints.py --out cabbage_v4.yaml
-    ./python.sh run_scene.py config/montoldre_v4.yaml --waypoints config/waypoints/cabbage_v4.yaml
+    ~/isaacsim/python.sh tools/cabbages_to_waypoints.py --out cabbages.yaml
+    ./python.sh run_scene.py config/montoldre_short_tour.yaml --waypoints config/waypoints/cabbages.yaml
 
 Needs pxr to read the scene, which needs a headless SimulationApp up first, so
 it runs under Isaac Sim's interpreter and takes a minute to start. Kit's
@@ -58,7 +58,7 @@ from rigsim import waypoint_config  # noqa: E402  (needs PROJECT_DIR on the path
 
 WAYPOINTS_DIR = os.path.join(PROJECT_DIR, "config", "waypoints")
 
-DEFAULT_USD = os.path.join(PROJECT_DIR, "assets", "Montoldre_V4.usdc")
+DEFAULT_USD = os.path.join(PROJECT_DIR, "assets", "Montoldre_short_tour.usd")
 
 DEFAULT_HEIGHTMAP = os.path.join(PROJECT_DIR, "assets", "montoldre_heightmap.npz")
 

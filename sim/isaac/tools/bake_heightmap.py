@@ -7,7 +7,7 @@ interpreter and takes a minute to start; the result is read back with numpy
 alone, by run_scene.py and the waypoint tools under either interpreter:
 
     ~/isaacsim/python.sh tools/bake_heightmap.py \
-        --usd assets/Montoldre_V3_grouped_clean.usdc --out assets/montoldre_heightmap.npz
+        --usd assets/Montoldre_short_tour.usd --out assets/montoldre_heightmap.npz
 
 See rigsim/terrain_height.py for what the mesh has to look like and how the
 lookup works.

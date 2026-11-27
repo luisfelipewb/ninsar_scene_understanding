@@ -562,7 +562,7 @@
                         </Array>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="p3_c17" parent="1" style="shape=note;size=14;whiteSpace=wrap;html=1;fontSize=12;spacing=6;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;b&gt;Scene USD: Montoldre V3 / V4 / V5&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;prims labelled semantics:labels:class&lt;/font&gt;" vertex="1">
+                <mxCell id="p3_c17" parent="1" style="shape=note;size=14;whiteSpace=wrap;html=1;fontSize=12;spacing=6;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;b&gt;Scene USD: Montoldre short tour&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;prims labelled semantics:labels:class&lt;/font&gt;" vertex="1">
                     <mxGeometry height="66" width="260" x="350" y="105" as="geometry"/>
                 </mxCell>
                 <mxCell id="p3_c18" parent="1" style="shape=note;size=14;whiteSpace=wrap;html=1;fontSize=12;spacing=6;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;b&gt;Sensor rig USD&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;sensor_rig.usd · zed_x_rig.usd (V4, V5)&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;ZED X cameras · Ouster OS1&lt;/font&gt;" vertex="1">

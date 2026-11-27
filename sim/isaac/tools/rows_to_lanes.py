@@ -8,8 +8,8 @@ outside the last row, with a curved turn between lanes. Two rows give the
 three sections: down the side of row 1, turn, up the middle, turn, down the
 side of row 2. run_scene.py replays the file like any other:
 
-    ~/isaacsim/python.sh tools/rows_to_lanes.py --out lemon_v4.yaml
-    ./python.sh run_scene.py config/montoldre_v4.yaml --waypoints config/waypoints/lemon_v4.yaml
+    ~/isaacsim/python.sh tools/rows_to_lanes.py --out lemons.yaml
+    ./python.sh run_scene.py config/montoldre_short_tour.yaml --waypoints config/waypoints/lemons.yaml
 
 Needs pxr to read the scene, so it runs under Isaac Sim's interpreter like
 tools/cabbages_to_waypoints.py, whose plant finding, row finding and turn

@@ -9,8 +9,8 @@ the yaw the file ends or begins with, or the bend at a loose point -- so the
 heading never jumps and the rig never moves sideways. Only numpy and PyYAML,
 so it runs under the system interpreter:
 
-    python3 tools/tour_from_points.py config/waypoints/lemon_v4.yaml -40,11 \\
-        config/waypoints/cabbage_v4.yaml 8,-100 -7,-76 1.5,-11 35,3.5 99,27 --out tour_01.yaml
+    python3 tools/tour_from_points.py config/waypoints/lemons.yaml -40,-110 \\
+        config/waypoints/cabbages.yaml 8,-100 --out tour.yaml
 
 Each stretch is a cubic Hermite curve between two knots, with the tangent at a
 knot pointing along the rig's heading there and scaled by the chord length,

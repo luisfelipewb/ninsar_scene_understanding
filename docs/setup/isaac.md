@@ -25,7 +25,7 @@ repo. Isaac's Python already ships what they need (numpy, PyYAML, scipy, pxr).
 ```bash
 source /opt/ros/jazzy/setup.bash
 S=~/workspaces/ninsar-scene-understanding/sim/isaac
-~/isaacsim/python.sh $S/run_scene.py $S/config/montoldre_v4_small.yaml --headless --build-only
+~/isaacsim/python.sh $S/run_scene.py $S/config/montoldre_short_tour.yaml --headless --build-only
 ```
 
 `--build-only` assembles the stage, checks it and exits without publishing. The first start takes

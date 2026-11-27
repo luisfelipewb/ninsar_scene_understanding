@@ -16,9 +16,7 @@ import os
 import sys
 
 PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_USD = os.path.join(
-    PROJECT_DIR, "assets", "Collected_Montoldre_V3_grouped_with_cabbages", "Montoldre_V3_grouped.usdc"
-)
+DEFAULT_USD = os.path.join(PROJECT_DIR, "assets", "Montoldre_short_tour.usd")
 
 
 def parse_args():

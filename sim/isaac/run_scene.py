@@ -33,7 +33,7 @@ Run, with your ROS 2 environment sourced:
     source /opt/ros/jazzy/setup.bash
     cd ~/isaacsim
     S=~/workspaces/ninsar-scene-understanding/sim/isaac
-    ./python.sh $S/run_scene.py $S/config/montoldre.yaml --headless
+    ./python.sh $S/run_scene.py $S/config/montoldre_short_tour.yaml --headless
 
 Then `ros2 run tf2_tools view_frames`, or RViz2 with Fixed Frame = the world
 prim's name and "Use simulation time" on.
@@ -77,7 +77,7 @@ MARKER_EVERY_SECONDS = 1.0
 
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("config", help="run config YAML, e.g. config/montoldre.yaml")
+    parser.add_argument("config", help="run config YAML, e.g. config/montoldre_short_tour.yaml")
     parser.add_argument("--headless", action="store_true", help="no Isaac Sim window; ROS 2 output is unaffected")
     parser.add_argument(
         "--save-stage",

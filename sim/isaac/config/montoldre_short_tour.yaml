@@ -1,14 +1,14 @@
-# The compact Montoldre V4 scene (lemons, grapevines, fences, Buddha, D6 and the
-# cabbage patch close together), with the sensor rig touring all of them. Same
-# rig and mounting as montoldre_v4.yaml; see empty.yaml for what every key
+# The Montoldre short-tour scene (lemons, grapevines, fences, Buddha, D6 and the
+# cabbage patch close together), with the sensor rig touring all of them: what
+# the short_tour bag was recorded from. See empty.yaml for what every key
 # means. The scene is sublayered, never written to.
 #
-#   ./python.sh run_scene.py config/montoldre_v4_small.yaml --headless
+#   ./python.sh run_scene.py config/montoldre_short_tour.yaml --headless
 #
 # Relative paths resolve against the project directory, never the shell's cwd.
 
 scene:
-  usd: assets/Montoldre_V4_small.usd
+  usd: assets/Montoldre_short_tour.usd
   world_prim: /world
   fps: 60.0
   skybox: https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/NVIDIA/Assets/Skies/Clear/qwantani_4k.hdr
@@ -42,7 +42,7 @@ trajectory:
   loop: false
   realtime: false
   settle: 0.0
-  waypoints: config/waypoints/v4_small_tour.yaml
+  waypoints: config/waypoints/short_tour.yaml
 
 # Two walkers pacing back and forth between the Apple_0* prims, which are only
 # markers on the ground. Both lines stay clear of the props, and both cross the

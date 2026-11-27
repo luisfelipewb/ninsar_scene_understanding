@@ -9,7 +9,7 @@ sees it.
 source /opt/ros/jazzy/setup.bash        # the ROS 2 bridge needs it, even under python.sh
 cd ~/isaacsim
 S=~/workspaces/ninsar-scene-understanding/sim/isaac
-./python.sh $S/run_scene.py $S/config/montoldre_v4_small.yaml --headless
+./python.sh $S/run_scene.py $S/config/montoldre_short_tour.yaml --headless
 ```
 
 | path | |

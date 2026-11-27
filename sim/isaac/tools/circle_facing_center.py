@@ -7,10 +7,10 @@ around it at the prim's height plus --z-offset, each with a yaw pointing at the
 centre. The file lands in config/waypoints/, named after the prim unless --name
 says otherwise, and run_scene.py replays it like any other:
 
-    ~/isaacsim/python.sh tools/circle_facing_center.py assets/Montoldre_V4.usdc --prim Tractor --radius 5
-    ./python.sh run_scene.py config/montoldre_v4.yaml --waypoints config/waypoints/Tractor.yaml
+    ~/isaacsim/python.sh tools/circle_facing_center.py assets/Montoldre_short_tour.usd --prim BuddhaStatue --radius 5
+    ./python.sh run_scene.py config/montoldre_short_tour.yaml --waypoints config/waypoints/BuddhaStatue.yaml
 
---prim is either an absolute prim path (/root/Props/Tractor) or a bare name,
+--prim is either an absolute prim path (/root/Props/BuddhaStatue) or a bare name,
 which must match exactly one visible Xformable prim anywhere in the stage; when
 it matches several, they are listed so one can be given by path. Needs pxr to
 read the scene, which needs a headless SimulationApp up first, so it runs under
